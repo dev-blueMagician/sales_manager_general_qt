@@ -1,0 +1,32 @@
+# Build output
+/build/
+/build-*/
+/dist/
+*.o
+*.a
+*.exe
+*.dll
+Makefile
+Makefile.Debug
+Makefile.Release
+object_script.*
+.qmake.stash
+*.pro.user*
+*.autosave
+
+# Vendor secrets: private key files and the key generator's log are never committed (FR-L5)...
+*.smkey
+issued_keys.csv
+# ...except the MOCK development key pair in SalesKeygen/ (FR-L7).
+!/SalesKeygen/vendor_private.smkey
+!/SalesKeygen/issued_keys.csv
+
+# App data, if SALES_MANAGER_DATA_DIR points inside the repository
+sales.db
+sales.db-*
+restore-pending.*
+backups/
+licence.key
+sales.log*
+sales.lock
+windows.ini

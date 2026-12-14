@@ -1,0 +1,24 @@
+Sales Manager uses the software below. The licence texts are in the "licences" folder.
+
+Qt 5.12.12
+    Copyright (C) The Qt Company Ltd. and other contributors.
+    Used under the GNU Lesser General Public License version 3 (licences\LGPL-3.0.txt), which adds to the GNU
+    General Public License version 3 (licences\GPL-3.0.txt).
+    The Qt libraries are the Qt5*.dll files and the plugins in the platforms, sqldrivers, printsupport, styles,
+    iconengines and imageformats folders. Sales Manager uses them unchanged and only links to them dynamically, so
+    they can be replaced with other compatible builds of Qt 5.12.
+    The source code of Qt 5.12.12 is at https://download.qt.io/archive/qt/5.12/5.12.12/single/ and, on request,
+    from the supplier of this copy of Sales Manager.
+
+SQLite 3.36
+    Part of Qt's SQLite driver (sqldrivers\qsqlite.dll). SQLite is in the public domain.
+
+The MinGW-w64 runtime and the GCC runtime libraries
+    libgcc_s_seh-1.dll and libstdc++-6.dll are part of GCC, used under the GCC Runtime Library Exception
+    (licences\GCC-RUNTIME-LIBRARY-EXCEPTION.txt) to the GNU General Public License version 3.
+    libwinpthread-1.dll is from the MinGW-w64 project (licences\winpthreads.txt, licences\MinGW-w64-runtime.txt).
+
+Monocypher 4.0.2
+    Copyright (c) 2017-2023 Loup Vaillant, Michael Savage, Fabio Scotoni.
+    Used under the 2-clause BSD licence, or CC0 (licences\Monocypher.txt). Built into SalesManager.exe for the
+    licence check and for hashing passwords and PINs.

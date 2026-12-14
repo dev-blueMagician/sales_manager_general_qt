@@ -1,0 +1,278 @@
+/* How each kind of widget looks (FR-T2). Colours are named with @ and filled in from theme.json when the program
+   starts. No fonts are set here: they come from theme.json through the code. */
+
+QWidget {
+    color: @text;
+}
+
+QMainWindow, QDialog, #pageBody, QScrollArea#fitScroll, QScrollArea#fitScroll > QWidget > QWidget {
+    background: @page;
+}
+
+QToolTip {
+    color: @sidebarTextActive;
+    background: @sidebar;
+    border: 1px solid @sidebar;
+    padding: 4px 6px;
+}
+
+/* Sidebar */
+#sidebarPanel {
+    background: @sidebar;
+}
+QListWidget#sidebar {
+    background: @sidebar;
+    border: none;
+    outline: none;
+    color: @sidebarText;
+}
+QListWidget#sidebar::item {
+    padding: 9px 12px;
+    border-left: 3px solid transparent;
+}
+QListWidget#sidebar::item:hover {
+    background: @sidebarHover;
+    color: @sidebarTextActive;
+}
+QListWidget#sidebar::item:selected {
+    background: @sidebarActive;
+    color: @sidebarTextActive;
+    border-left: 3px solid @primary;
+}
+QLabel#sidebarBrand {
+    color: @sidebarTextActive;
+}
+QLabel#sidebarVersion {
+    color: @sidebarText;
+}
+
+/* Header and banners */
+#header {
+    background: @surface;
+    border-bottom: 1px solid @border;
+}
+QLabel#userChip {
+    background: @primaryTint;
+    color: @primaryPressed;
+    border-radius: 10px;
+    padding: 3px 10px;
+}
+#banner {
+    background: @sidebar;
+}
+#banner QLabel {
+    color: @sidebarTextActive;
+}
+
+/* Cards */
+QGroupBox {
+    background: @surface;
+    border: 1px solid @border;
+    border-radius: 6px;
+    margin-top: 6px;
+    padding: 22px 10px 10px 10px;
+}
+QGroupBox::title {
+    subcontrol-origin: padding;
+    subcontrol-position: top left;
+    left: 10px;
+    top: 6px;
+    color: @muted;
+}
+QFrame[role="card"] {
+    background: @surface;
+    border: 1px solid @border;
+    border-radius: 6px;
+}
+QFrame[role="card"][accent="primary"] { border-top: 3px solid @primary; }
+QFrame[role="card"][accent="info"] { border-top: 3px solid @info; }
+QFrame[role="card"][accent="violet"] { border-top: 3px solid @violet; }
+QFrame[role="card"][accent="amber"] { border-top: 3px solid @amber; }
+QFrame[role="card"][accent="danger"] { border-top: 3px solid @danger; }
+QFrame[role="card"][accent="success"] { border-top: 3px solid @success; }
+
+/* Labels */
+QLabel[role="heading"], QLabel[role="title"], QLabel[role="figure"] {
+    color: @heading;
+}
+QLabel[role="hint"] {
+    color: @muted;
+}
+QLabel[kind="success"] { color: @success; }
+QLabel[kind="warning"] { color: @warning; }
+QLabel[kind="danger"] { color: @danger; }
+QLabel[role="message"] {
+    border-radius: 5px;
+    padding: 6px 10px;
+}
+QLabel[role="message"][state="error"] {
+    color: @danger;
+    background: @dangerTint;
+    border: 1px solid @danger;
+}
+QLabel[role="message"][state="ok"] {
+    color: @success;
+    background: @successTint;
+    border: 1px solid @success;
+}
+QLabel[role="message"][state="warning"] {
+    color: @warning;
+    background: @warningTint;
+    border: 1px solid @warning;
+}
+QLabel[role="code"] {
+    background: @surface;
+    border: 1px solid @border;
+    border-radius: 5px;
+    padding: 6px 10px;
+    color: @heading;
+}
+
+/* Buttons: the look follows the object name (ui::buttonVariant) */
+QPushButton, QToolButton {
+    background: @surface;
+    border: 1px solid @borderStrong;
+    border-radius: 5px;
+    padding: 5px 14px;
+    min-height: 20px;
+}
+QPushButton:hover, QToolButton:hover {
+    background: @primaryTint;
+    border-color: @primary;
+}
+QPushButton:pressed, QToolButton:pressed {
+    background: @selection;
+}
+QPushButton:focus {
+    border-color: @primary;
+}
+QPushButton:disabled, QToolButton:disabled {
+    color: @disabled;
+    background: @altRow;
+    border-color: @border;
+}
+QPushButton[variant="primary"] {
+    background: @primary;
+    border-color: @primary;
+    color: @onPrimary;
+}
+QPushButton[variant="primary"]:hover {
+    background: @primaryHover;
+    border-color: @primaryHover;
+}
+QPushButton[variant="primary"]:pressed {
+    background: @primaryPressed;
+}
+QPushButton[variant="primary"]:focus {
+    border-color: @primaryPressed;
+}
+QPushButton[variant="primary"]:disabled {
+    background: @borderStrong;
+    border-color: @borderStrong;
+    color: @surface;
+}
+QPushButton[variant="danger"] {
+    color: @danger;
+    border-color: @danger;
+}
+QPushButton[variant="danger"]:hover {
+    background: @dangerTint;
+}
+QPushButton[variant="danger"]:disabled {
+    color: @disabled;
+    border-color: @border;
+}
+QPushButton[variant="ghost"] {
+    background: transparent;
+    border: 1px solid transparent;
+    padding: 5px 8px;
+}
+QPushButton[variant="ghost"]:hover {
+    background: @primaryTint;
+    border-color: @primaryTint;
+}
+QPushButton[variant="link"] {
+    background: transparent;
+    border: none;
+    color: @primary;
+    padding: 2px 4px;
+    text-decoration: underline;
+}
+
+/* Boxes */
+QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QDateEdit, QSpinBox, QDoubleSpinBox {
+    background: @surface;
+    border: 1px solid @borderStrong;
+    border-radius: 5px;
+    padding: 4px 6px;
+    selection-background-color: @selection;
+    selection-color: @text;
+}
+QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QComboBox:focus, QDateEdit:focus, QSpinBox:focus {
+    border-color: @primary;
+}
+QLineEdit:disabled, QComboBox:disabled, QDateEdit:disabled, QSpinBox:disabled {
+    color: @muted;
+    background: @altRow;
+}
+QLineEdit:read-only {
+    background: @altRow;
+}
+QLineEdit[state="error"], QComboBox[state="error"], QDateEdit[state="error"], QPlainTextEdit[state="error"] {
+    border-color: @danger;
+}
+QComboBox QAbstractItemView {
+    background: @surface;
+    selection-background-color: @selection;
+    selection-color: @text;
+    border: 1px solid @borderStrong;
+}
+QCheckBox, QRadioButton {
+    spacing: 6px;
+}
+
+/* Tables */
+QTableView, QTreeView, QListView, QTableWidget {
+    background: @surface;
+    alternate-background-color: @altRow;
+    border: 1px solid @border;
+    border-radius: 5px;
+    gridline-color: @gridline;
+    selection-background-color: @selection;
+    selection-color: @text;
+}
+QHeaderView::section {
+    background: @tableHeader;
+    color: @muted;
+    border: none;
+    border-bottom: 1px solid @border;
+    border-right: 1px solid @gridline;
+    padding: 5px 6px;
+}
+
+/* Tabs */
+QTabWidget::pane {
+    border: none;
+    top: -1px;
+}
+QTabBar::tab {
+    background: transparent;
+    color: @muted;
+    padding: 7px 16px;
+    border: none;
+    border-bottom: 2px solid transparent;
+}
+QTabBar::tab:selected {
+    color: @heading;
+    border-bottom: 2px solid @primary;
+}
+QTabBar::tab:hover {
+    color: @primary;
+}
+
+QScrollArea {
+    border: none;
+}
+QSplitter::handle {
+    background: @page;
+}

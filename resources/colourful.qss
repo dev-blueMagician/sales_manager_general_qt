@@ -1,0 +1,78 @@
+/* The colourful style (FR-T3), the standard look: laid over style.qss, which alone is the plain style. Colours are
+   named with @ and filled in from theme.json. Printing uses neither. */
+
+QToolTip {
+    color: @onPrimary;
+    background: @deepSidebar;
+    border: 1px solid @deepSidebar;
+}
+
+/* The sidebar, on a deep shade of the primary colour; each page's icon has a colour of its own
+   (ui::sidebarIconColor). */
+#sidebarPanel {
+    background: @deepSidebar;
+}
+QListWidget#sidebar {
+    background: @deepSidebar;
+    color: @deepSidebarText;
+}
+QListWidget#sidebar::item:hover {
+    background: @deepSidebarHover;
+    color: @sidebarTextActive;
+}
+QListWidget#sidebar::item:selected {
+    background: @deepSidebarActive;
+    color: @sidebarTextActive;
+    border-left: 3px solid @primaryLight;
+}
+QLabel#sidebarVersion {
+    color: @deepSidebarText;
+}
+#banner {
+    background: @deepSidebar;
+}
+
+/* The header, tinted */
+#header {
+    background: @primaryTint;
+    border-bottom: 1px solid @primaryLight;
+}
+#header QLabel[role="title"] {
+    color: @primaryInk;
+}
+QLabel#userChip {
+    background: @surface;
+    color: @primaryPressed;
+}
+
+/* Page titles and card headings */
+QLabel[role="heading"] {
+    color: @primaryInk;
+}
+QFrame[role="card"] QLabel[role="title"], QLabel[role="cardTitle"] {
+    color: @primaryInk;
+}
+QGroupBox::title {
+    color: @primaryInk;
+}
+
+/* The home page's figures, in their cards' colours */
+QFrame[role="card"][accent="primary"] QLabel[role="figure"] { color: @primary; }
+QFrame[role="card"][accent="info"] QLabel[role="figure"] { color: @info; }
+QFrame[role="card"][accent="violet"] QLabel[role="figure"] { color: @violet; }
+QFrame[role="card"][accent="amber"] QLabel[role="figure"] { color: @amber; }
+QFrame[role="card"][accent="danger"] QLabel[role="figure"] { color: @danger; }
+QFrame[role="card"][accent="success"] QLabel[role="figure"] { color: @success; }
+
+/* Table headings */
+QHeaderView::section {
+    background: @primaryTint;
+    color: @primaryInk;
+    border-bottom: 1px solid @primaryLight;
+    border-right: 1px solid @surface;
+}
+
+/* Tabs */
+QTabBar::tab:selected {
+    color: @primaryInk;
+}

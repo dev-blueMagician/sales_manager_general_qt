@@ -1,0 +1,6 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <qresource prefix="/">
+        <file alias="texts/en.json">../../resources/texts/en.json</file>
+    </qresource>
+</RCC>

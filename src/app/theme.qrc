@@ -1,0 +1,37 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <qresource prefix="/">
+        <file alias="theme/theme.json">../../resources/theme.json</file>
+        <file alias="theme/style.qss">../../resources/style.qss</file>
+        <file alias="theme/colourful.qss">../../resources/colourful.qss</file>
+        <file alias="icons/arrow-down.svg">../../resources/icons/arrow-down.svg</file>
+        <file alias="icons/arrow-up.svg">../../resources/icons/arrow-up.svg</file>
+        <file alias="icons/barcode.svg">../../resources/icons/barcode.svg</file>
+        <file alias="icons/chevron-left.svg">../../resources/icons/chevron-left.svg</file>
+        <file alias="icons/chevron-right.svg">../../resources/icons/chevron-right.svg</file>
+        <file alias="icons/consignment.svg">../../resources/icons/consignment.svg</file>
+        <file alias="icons/copy.svg">../../resources/icons/copy.svg</file>
+        <file alias="icons/customers.svg">../../resources/icons/customers.svg</file>
+        <file alias="icons/eshops.svg">../../resources/icons/eshops.svg</file>
+        <file alias="icons/home.svg">../../resources/icons/home.svg</file>
+        <file alias="icons/hotkeys.svg">../../resources/icons/hotkeys.svg</file>
+        <file alias="icons/keygen.svg">../../resources/icons/keygen.svg</file>
+        <file alias="icons/lock.svg">../../resources/icons/lock.svg</file>
+        <file alias="icons/look.svg">../../resources/icons/look.svg</file>
+        <file alias="icons/logo.svg">../../resources/icons/logo.svg</file>
+        <file alias="icons/money.svg">../../resources/icons/money.svg</file>
+        <file alias="icons/password.svg">../../resources/icons/password.svg</file>
+        <file alias="icons/plus.svg">../../resources/icons/plus.svg</file>
+        <file alias="icons/printer.svg">../../resources/icons/printer.svg</file>
+        <file alias="icons/products.svg">../../resources/icons/products.svg</file>
+        <file alias="icons/purchasing.svg">../../resources/icons/purchasing.svg</file>
+        <file alias="icons/reports.svg">../../resources/icons/reports.svg</file>
+        <file alias="icons/sales.svg">../../resources/icons/sales.svg</file>
+        <file alias="icons/search.svg">../../resources/icons/search.svg</file>
+        <file alias="icons/sell.svg">../../resources/icons/sell.svg</file>
+        <file alias="icons/settings.svg">../../resources/icons/settings.svg</file>
+        <file alias="icons/signout.svg">../../resources/icons/signout.svg</file>
+        <file alias="icons/suppliers.svg">../../resources/icons/suppliers.svg</file>
+        <file alias="icons/user.svg">../../resources/icons/user.svg</file>
+    </qresource>
+</RCC>
