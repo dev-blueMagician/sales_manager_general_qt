@@ -55,10 +55,17 @@ struct Delivery
     QString note;
     qint64 deliveryFee = 0; // charged to the customer, part of the sale's total
     qint64 courierFee = 0;  // what the shop pays the courier
+    bool shopPays = false;  // a free delivery (FR-D7)
+    bool onAccount = false; // what the sale left unpaid is on the customer's account, not collected (FR-D6)
+    // The fees as typed (FR-D7): the currency is empty when typed in the home currency.
+    QString feeCurrency;
+    qint64 feeAmount = 0;
+    QString courierFeeCurrency;
+    qint64 courierFeeAmount = 0;
     DeliveryStatus status = DeliveryStatus::Waiting;
     QDate outDate;
     QDate finishedDate;
-    qint64 toCollect = 0;   // while open: what the sale still owes, which the courier collects
+    qint64 toCollect = 0;   // while open: what the sale still owes, which the courier collects (0 on account)
     qint64 collected = 0;   // once delivered
     qint64 handedOver = 0;  // of what was collected
     QString handoverNumber;
@@ -213,7 +220,8 @@ public:
     // Waiting to with the courier; courierId 0 keeps the one chosen.
     void sendOut(qint64 id, qint64 courierId = 0);
     void backToWaiting(qint64 id);
-    // With the courier to delivered: what the sale still owes is collected, and the courier holds it.
+    // With the courier to delivered: what the sale still owes is collected, and the courier holds it; on account
+    // (FR-D6), nothing is collected and the customer still owes it.
     void markDelivered(qint64 id);
     // With the courier to failed, or waiting to cancelled: the goods come back. Return the return's id.
     qint64 fail(qint64 id, const DeliveryEndInput &input);

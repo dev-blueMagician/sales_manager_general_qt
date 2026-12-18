@@ -19,7 +19,7 @@ namespace sm {
 namespace ui {
 
 enum class FontStyle { Text, Heading };
-enum class FontSize { Small, Normal, Large };
+enum class FontSize { Small, Normal, Large, Display };
 
 // FR-T3: the colourful style (style.qss with colourful.qss over it) is the standard look; each user may choose the
 // plain one (style.qss alone). Both take their colours from theme.json; printing uses neither.
@@ -34,6 +34,9 @@ Look currentLook();
 // The colour of a page's icon in the sidebar: in the colourful style each page has its own ("page" and the icon's
 // name, capitalised, in theme.json, such as pageHome); in the plain style they all have the sidebar's text colour.
 QString sidebarIconColor(const QString &icon);
+// The colour of the header's button icons: "headerIcon" in the colourful style, on its navy header; "muted" in the
+// plain one.
+QString headerIconColor();
 
 QFont themeFont(FontStyle style, FontSize size);
 // A named colour from theme.json, such as "primary" or "danger".
@@ -75,6 +78,11 @@ QLabel *titleLabel(const QString &text, QWidget *parent = nullptr);   // section
 QLabel *figureLabel(const QString &text, QWidget *parent = nullptr);  // a key figure
 QLabel *hintLabel(const QString &text, QWidget *parent = nullptr);    // hints and notes
 QLabel *plainLabel(const QString &text, QWidget *parent = nullptr);   // ordinary text
+QLabel *displayLabel(const QString &text, QWidget *parent = nullptr); // the one big figure of a dialog, such as a total
+
+// A soft shadow under a card, in the manner of Material Design (FR-T3), in the colourful style only. The shadow's
+// colour is "shadow" in theme.json. Use it on cards that hold labels, not tables or scroll areas.
+void addShadow(QWidget *card);
 
 // A button's look from its object name: "primary", "danger" or "" (UI-DESIGN.md, Buttons).
 QString buttonVariant(const QString &objectName);

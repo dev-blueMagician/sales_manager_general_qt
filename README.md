@@ -3,21 +3,24 @@
 A desktop app for one shop that buys from suppliers and sells to customers, on one Windows PC. It is meant for any
 trade, and covers:
 
-- the sale screen: barcode scanning, discounts, split payments in several currencies, receipts, voids, returns and
-  exchanges
+- the sale screen: barcode scanning, discounts, split payments in several currencies, the bill after each sale,
+  receipts, voids, returns and exchanges
 - products, barcodes, prices and units (pieces, kg, metres, litres), with a stock ledger that can't be edited and
   weighted average cost
 - suppliers, purchase orders, purchases on credit, returns to suppliers, supplier payments and statements
 - customers, selling on credit, customer payments, store credit and paying it back, and statements
-- deliveries with couriers, cash on delivery and couriers' fees, consignment in, and e-shop commissions
+- deliveries with couriers for any customer, collected on delivery or put on the customer's account, paid by the
+  customer or free, with fees in any currency; couriers' fees; consignment in, and e-shop commissions
 - money accounts, payments in any currency, expenses, transfers and the day close
 - reports and the dashboard, with every table sorting by any column
-- admins and clerks, each with the colourful or the plain style, the audit log, backups and restore.
+- admins and clerks, each with the navy and gold style or the plain one, the audit log, backups and restore.
 
 It is written in C++11 with Qt 5 Widgets and SQLite, and has no network code. A licence key ties each copy to one PC;
 keys come from a separate vendor-only program, `SalesKeygen.exe`.
 
-All ten build steps of the specification are done: version 1.0.0, with the changes of 2026-12-13 (step 10).
+All ten build steps of the specification are done: version 1.0.0, with the changes of 2026-12-13 (step 10). Step 11,
+the changes of 2026-12-17 (deliveries for anyone and on account, free deliveries, fees in any currency, the bill
+after a sale, and the navy and gold look), is written and waits to be built and tested on a clean PC.
 
 | Document | What it is for |
 | --- | --- |

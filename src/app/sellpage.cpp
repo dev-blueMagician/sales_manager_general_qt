@@ -1,6 +1,7 @@
 #include "sellpage.h"
 
 #include "approvaldialog.h"
+#include "billdialog.h"
 #include "customerspage.h"
 #include "deliverytabs.h"
 #include "error.h"
@@ -230,6 +231,7 @@ SellPage::SellPage(Services &services, QWidget *parent)
     // The totals
     auto *totals = new QFrame(this);
     totals->setProperty("role", QStringLiteral("card"));
+    ui::addShadow(totals); // FR-T3
     m_total = ui::figureLabel(QString(), totals);
     m_total->setObjectName(QStringLiteral("total"));
     m_breakdown = ui::plainLabel(QString(), totals);
@@ -428,9 +430,21 @@ void SellPage::showDelivery()
     QString courier;
     if (m_delivery.courierId != 0)
         courier = m_services.deliveries.courier(m_delivery.courierId).name;
-    m_deliveryText->setText(courier.isEmpty()
-                                ? T("sell.deliveryTo").arg(m_delivery.address, formatMoney(m_delivery.fee, home))
-                                : T("sell.deliveryBy").arg(m_delivery.address, courier, formatMoney(m_delivery.fee, home)));
+    // FR-D7: a free delivery when the shop pays, else the fee in the currency it was typed in.
+    QString fee;
+    if (m_delivery.shopPays)
+        fee = T("sell.deliveryFree");
+    else if (m_delivery.feeCurrency.isEmpty() || m_delivery.feeCurrency == home.code
+             || !m_services.currencies.isActive(m_delivery.feeCurrency))
+        fee = T("sell.deliveryFeeIs").arg(formatMoney(m_delivery.fee, home));
+    else
+        fee = T("sell.deliveryFeeIs")
+                  .arg(formatMoneyCode(m_delivery.fee, m_services.currencies.currency(m_delivery.feeCurrency)));
+    QString text = courier.isEmpty() ? T("sell.deliveryTo").arg(m_delivery.address, fee)
+                                     : T("sell.deliveryBy").arg(m_delivery.address, courier, fee);
+    if (m_delivery.onAccount)
+        text = T("sell.deliveryOnAccount").arg(text);
+    m_deliveryText->setText(text);
 }
 
 qint64 SellPage::customerId() const
@@ -860,9 +874,10 @@ void SellPage::showTotals()
                                  : formatMoneyCode(p.changeAmount, m_services.currencies.currency(p.changeCurrency)));
         ui::setStyleProperty(m_remaining, "kind", QStringLiteral("success"));
     } else if (p.remaining > 0) {
-        m_remainingTitle->setText(m_delivery.wanted     ? T("sell.onDelivery")
-                                  : p.customerId != 0 ? T("sell.onAccount")
-                                                      : T("sell.toPay"));
+        // FR-D6: the courier collects it, unless the delivery goes on the customer's account.
+        m_remainingTitle->setText(m_delivery.wanted && !m_delivery.onAccount ? T("sell.onDelivery")
+                                  : p.customerId != 0                         ? T("sell.onAccount")
+                                                                              : T("sell.toPay"));
         m_remaining->setText(formatMoney(p.remaining, home));
         ui::setStyleProperty(m_remaining, "kind", QStringLiteral("danger"));
     } else {
@@ -895,13 +910,15 @@ void SellPage::complete()
     updatePreview();
     if (!m_previewOk)
         return;
-    // Nothing paid: a walk-in pays it all with the method chosen; a customer's sale goes on their account.
+    // Nothing paid: a walk-in pays it all with the method chosen, unless the courier collects it (FR-D6); a
+    // customer's sale goes on their account, unless the courier collects it.
+    const bool collectedOnDelivery = m_delivery.wanted && !m_delivery.onAccount;
     if (m_payments.isEmpty() && m_preview.remaining > 0) {
-        if (customer == 0) {
+        if (customer == 0 && !collectedOnDelivery) {
             payRest();
             if (!m_previewOk || m_payments.isEmpty())
                 return;
-        } else if (!m_delivery.wanted
+        } else if (customer != 0 && !collectedOnDelivery
                    && !ui::confirm(this, T("sell.onAccountConfirm")
                                           .arg(formatMoney(m_preview.remaining, m_services.currencies.home()),
                                                m_customer->currentText(), toStoredDate(m_preview.dueDate)))) {
@@ -952,25 +969,34 @@ void SellPage::complete()
                       .arg(s.changeCurrency == home.code
                                ? formatMoney(s.change, home)
                                : formatMoneyCode(s.changeAmount, m_services.currencies.currency(s.changeCurrency)));
-    if (s.outstanding > 0 && s.delivery.id != 0)
+    if (s.outstanding > 0 && s.delivery.id != 0 && !s.delivery.onAccount)
         text += QLatin1Char(' ') + T("sell.savedOnDelivery").arg(formatMoney(s.outstanding, home));
     else if (s.outstanding > 0)
         text += QLatin1Char(' ') + T("sell.savedOnAccount").arg(formatMoney(s.outstanding, home), toStoredDate(s.dueDate));
+    // What the bill dialog says beside the sale itself (FR-S15).
+    QStringList billNotes;
     if (m_exchange) {
         const qint64 refunded = m_returnPreview.value - m_returnPreview.reducesOwed - s.exchangeCredit;
         // FR-S12: what is left is refunded, or kept as credit when the return said so.
-        if (refunded > 0)
-            text += QLatin1Char(' ')
-                    + (m_return.keepAsCredit ? T("sell.keptAsCredit") : T("sell.giveRefund")).arg(formatMoney(refunded, home));
+        if (refunded > 0) {
+            const QString refundText =
+                (m_return.keepAsCredit ? T("sell.keptAsCredit") : T("sell.giveRefund")).arg(formatMoney(refunded, home));
+            text += QLatin1Char(' ') + refundText;
+            billNotes << refundText;
+        }
     }
     clearSale();
     m_message->showOk(text);
     emit saleSaved(saleId);
     if (m_services.printSettings.receipt().printAfterSale) {
         QString error;
-        if (!ui::printReceipt(m_services, saleId, &error))
+        if (!ui::printReceipt(m_services, saleId, &error)) {
             m_message->showWarning(text + QLatin1Char(' ') + error);
+            billNotes << error;
+        }
     }
+    // D17: the bill follows every sale; closing it goes back to the product box for the next one.
+    showBill(m_services, saleId, billNotes, this, [this]() { m_product->setFocus(); });
 }
 
 void SellPage::clearSale()

@@ -291,7 +291,14 @@ QList<Block> receiptBlocks(Services &services, qint64 saleId, bool wide)
         blocks << pair(T("receipt.goods"), formatAmount(s.goodsTotal, home.decimals));
     if (s.lineDiscounts + s.saleDiscount > 0)
         blocks << pair(T("receipt.discounts"), formatAmount(-(s.lineDiscounts + s.saleDiscount), home.decimals));
-    if (s.deliveryFee > 0)
+    // FR-D7: a free delivery says so; a fee typed in another currency shows it beside the home amount.
+    if (s.delivery.id != 0 && s.delivery.shopPays)
+        blocks << pair(T("receipt.deliveryFee"), T("receipt.deliveryFree"));
+    else if (s.deliveryFee > 0 && !s.delivery.feeCurrency.isEmpty() && s.delivery.feeCurrency != home.code)
+        blocks << pair(T("receipt.deliveryFeeTyped")
+                           .arg(formatMoneyCode(s.delivery.feeAmount, services.currencies.currency(s.delivery.feeCurrency))),
+                       formatAmount(s.deliveryFee, home.decimals));
+    else if (s.deliveryFee > 0)
         blocks << pair(T("receipt.deliveryFee"), formatAmount(s.deliveryFee, home.decimals));
     blocks << pair(T("receipt.total").arg(home.code), formatAmount(s.total, home.decimals), true, FontSize::Large);
     if (s.exchangeCredit > 0)
@@ -311,7 +318,7 @@ QList<Block> receiptBlocks(Services &services, qint64 saleId, bool wide)
     }
     if (s.rounding != 0)
         blocks << pair(T("receipt.rounding"), formatAmount(s.rounding, home.decimals), false, FontSize::Small);
-    if (s.outstanding > 0 && s.delivery.id != 0) {
+    if (s.outstanding > 0 && s.delivery.id != 0 && !s.delivery.onAccount) {
         blocks << pair(T("receipt.onDelivery"), formatAmount(s.outstanding, home.decimals), true);
     } else if (s.outstanding > 0) {
         blocks << pair(T("receipt.owed"), formatAmount(s.outstanding, home.decimals), true);

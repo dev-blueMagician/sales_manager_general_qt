@@ -16,15 +16,21 @@ with the build steps: each step adds its screens here.
 
 ## 2. Theme
 
-White cards on a light grey page, and one brand colour, teal, for the main action on each screen. There are two
+White cards on a light page, and one brand colour, a deep navy, for the main action on each screen. There are two
 styles (FR-T3):
 
-- **Colourful**, the standard: the sidebar on a deep teal with each page's icon in a colour of its own, a pale teal
-  header, page titles, card headings and table headings in teal, and the home screen's figures in their cards'
-  colours. The sign-in screen and first run are always in it.
+- **Colourful**, the standard, **navy and gold** since 2026-12-17 (it was teal before): the sidebar and the header
+  deep navy, with gold page icons, a gold bar beside the page shown, gold header icons and a gold line under the
+  header; page titles, card headings and table headings in navy; cards and boxes with rounder corners, the figure
+  cards with a gold stripe and a soft shadow in the manner of Material Design (`ui::addShadow`), and their figures in
+  dark gold; the chosen tab, the focused button and the box being typed in marked in gold. The sign-in screen and
+  first run are always in it.
 - **Plain**, the look before 2026-12-13: a dark slate sidebar with grey icons, a white header, near-black headings
-  and grey table headings. Each user can choose it with the header's **Plain style** button (then **Colourful
-  style** to go back); the choice is kept with their account (`users.look`) and applies when they sign in.
+  and grey table headings, with the navy primary colour and no shadows. Each user can choose it with the header's
+  **Plain style** button (then **Colourful style** to go back); the choice is kept with their account (`users.look`)
+  and applies when they sign in.
+
+Both styles have the same sizes, so a page that fits in one fits in the other.
 
 Printing uses neither. Everything comes from files built into the program:
 
@@ -37,11 +43,12 @@ Printing uses neither. Everything comes from files built into the program:
 
 ### 2.1 Fonts
 
-Two styles and three sizes (FR-T2). Sizes are points: small 9, normal 10, large 15, all Segoe UI; headings are
-semibold (`headingWeight` 600). The style sheet sets no fonts.
+Two styles and four sizes (FR-T2). Sizes are points: small 9, normal 10, large 15, display 24, all Segoe UI;
+headings are semibold (`headingWeight` 600). The style sheet sets no fonts.
 
 | Element | Style | Size | Helper |
 | --- | --- | --- | --- |
+| The one big figure of a dialog (the bill's total) | heading | display | `ui::displayLabel` |
 | Page heading | heading | large | `ui::headingLabel` |
 | Section title, dialog title, card title | heading | normal | `ui::titleLabel` |
 | Key figures (sale total, still due, home screen figures) | heading | large | `ui::figureLabel` |
@@ -52,47 +59,54 @@ semibold (`headingWeight` 600). The style sheet sets no fonts.
 
 | Name | Colour | Used for |
 | --- | --- | --- |
-| `primary` | teal `#0C8599` | Main buttons, the selected tab and sidebar item, focus borders |
-| `primaryHover`, `primaryPressed`, `primaryTint` | darker and paler teal | Hover and pressed states, the user chip |
-| `sidebar`, `sidebarHover`, `sidebarActive` | dark slate `#1F2733` | The sidebar, banners, tooltips |
+| `primary` | navy `#1E3A66` | Main buttons, the selected tab and sidebar item in the plain style, focus borders |
+| `primaryHover`, `primaryPressed`, `primaryTint` | darker and paler navy | Hover and pressed states, the user chip, table headings |
+| `sidebar`, `sidebarHover`, `sidebarActive` | dark slate `#1F2733` | The plain style's sidebar, banners, tooltips |
 | `sidebarText`, `sidebarTextActive` | grey-blue, white | Sidebar text and icons |
-| `page`, `surface` | light grey `#F1F3F5`, white | The page; cards, tables and boxes |
+| `page`, `surface` | cool light grey `#F3F5F9`, white | The page; cards, tables and boxes |
 | `border`, `borderStrong`, `gridline` | greys | Borders and table lines |
 | `text`, `heading`, `muted`, `disabled` | near-black to grey | Text, headings and figures, hints, disabled text |
-| `selection`, `altRow`, `tableHeader` | pale teal, off-whites | Selected rows, every other row, column headers |
+| `selection`, `altRow`, `tableHeader` | pale navy, off-whites | Selected rows, every other row, column headers |
 | `success`, `warning`, `danger` (and their `Tint`s) | green, dark orange, red | Messages; paid, owing, overdue; delete and void buttons |
-| `info`, `violet`, `amber` | blue, violet, amber | Stripes on the home screen's figure cards |
+| `info`, `violet`, `amber` | blue, violet, amber | Stripes on the plain style's figure cards |
 | `ink`, `paper` | black, white | Receipts, labels and barcodes, which are printed |
-| `deepSidebar`, `deepSidebarHover`, `deepSidebarActive`, `deepSidebarText` | deep teal `#0A3F49`, pale teal | The colourful style's sidebar, banners and tooltips |
-| `primaryLight`, `primaryInk` | light teal, dark teal `#0B6F80` | The colourful style's header line and selected sidebar bar; its headings |
-| `pageHome`, `pageSell` and so on, one per page | bright colours | The colourful style's sidebar icons (`ui::sidebarIconColor`) |
+| `deepSidebar`, `deepSidebarHover`, `deepSidebarActive`, `deepSidebarText` | deep navy `#0D1B33`, pale grey-blue | The colourful style's sidebar, header, banners, tooltips and the bill's heading |
+| `primaryLight`, `primaryInk` | light navy, navy `#1A325C` | The colourful style's table heading line; its headings |
+| `gold`, `goldLight`, `goldTint`, `goldInk` | soft gold `#C9A24D`, pale gold, cream, dark gold `#8C6A1F` | The colourful style's marks: the sidebar bar, header line, chosen tab, focus, card stripes and hover; text on navy; figures |
+| `headerIcon` | gold `#D8B76A` | The colourful style's header icons (`ui::headerIconColor`) |
+| `shadow` | navy at 18% | The soft shadow under figure cards and the bill (`ui::addShadow`) |
+| `pageHome`, `pageSell` and so on, one per page | gold `#D8B76A` | The colourful style's sidebar icons (`ui::sidebarIconColor`); a `theme.json` beside the program can give each page its own |
 
-The charts use the `chart` list in order: teal, orange, blue, violet, amber, green, raspberry, grey.
+The charts use the `chart` list in order: navy, gold, blue, violet, orange, green, raspberry, grey.
 
 ### 2.3 Components
 
 - **Sidebar.** The logo and the program's name at the top, one row per page with a line icon, the version at the
-  bottom. The page shown is lighter, in white, with a bar on its left (teal; light teal in the colourful style).
-- **Header.** White (pale teal in the colourful style), with the shop's name on the left. On the right: who is signed
-  in in a chip, then Hotkeys, Password, Plain style or Colourful style, Sign out and Lock as quiet buttons with icons.
-- **Cards.** Group boxes are white cards with rounded corners and a grey title (teal in the colourful style). Figure
-  cards on the home screen have a coloured stripe on top (property `accent`); their titles have the role
-  `cardTitle`.
+  bottom. The page shown is lighter, with a bar on its left (navy; gold, with pale gold text, in the colourful style).
+- **Header.** White (deep navy over a gold line in the colourful style, with the shop's name in pale gold), with the
+  shop's name on the left. On the right: who is signed in in a chip, then Hotkeys, Password, Plain style or Colourful
+  style, Sign out and Lock as quiet buttons with icons (grey; gold in the colourful style).
+- **Cards.** Group boxes are white cards with rounded corners and a grey title (navy in the colourful style, with
+  rounder corners). Figure cards on the home screen have a coloured stripe on top (property `accent`; gold in the
+  colourful style, except red and green, which keep their meaning) and a soft shadow; their titles have the role
+  `cardTitle`. The Sell page's totals card has the shadow too. Put shadows only on cards that hold labels: a shadow
+  draws its widget through a picture, which a table or scroll area doesn't need.
 - **Account chooser** (`AccountChooser`), wherever money goes in or out of an account (FR-C10): the account (only
   cash drawers for a courier's cash, and for a clerk) and, for an account in another currency, the amount in that currency, blank for the
   day's rate; a line under it says what that is in the home currency and at what rate.
 - **Buttons.** A button's look follows its object name (`ui::buttonVariant`), so new screens get it without extra
   code:
-  - **primary** (teal, white text): names starting `new`, `save`, `add`, `post`, `pay`, `complete`, `confirm`,
+  - **primary** (navy, white text; a gold border on hover and focus in the colourful style): names starting `new`, `save`, `add`, `post`, `pay`, `complete`, `confirm`,
     `create`, `take`, `apply`, `activate`, `signIn`, `unlock`, `setUp`, `finish`, `receive`, `record`, `issue`, `ok`
   - **danger** (red outline): `void`, `delete`, `remove`, `reverse`, `deactivate`, `cancel`, `writeOff`, `discard`,
     `erase`
   - **ghost** and **link** are set by hand (`ui::setStyleProperty(button, "variant", ...)`)
   - **normal** (white with a grey border): everything else, including `savePdf` and `saveCsv`. Other PDF buttons
     are named `receiptPdf` or `labelsPdf`, so Ctrl+S never picks them over the screen's real save.
-- **Boxes.** White with a grey border and rounded corners; teal while the box has the cursor, red (property
-  `state=error`) when a message is about it.
-- **Tables.** White, grey column headers, every other row tinted, the selected row pale teal. Numbers and money are
+- **Boxes.** White with a grey border and rounded corners; navy (gold in the colourful style) while the box has the
+  cursor, red (property `state=error`) when a message is about it.
+- **Tables.** White, grey column headers (navy on a pale tint in the colourful style), every other row tinted, the
+  selected row pale navy. Numbers and money are
   right-aligned. A list in a narrow side panel lets its name column take the room left and shortens long names with
   "..." (`ui::stretchColumn`), so the other columns stay in sight.
 - **Message line.** A rounded band under the form: red on pale red for a problem, green on pale green for a result,
@@ -117,8 +131,9 @@ room for a header and four rows.
 ### 2.5 Icons
 
 Simple line drawings made for this program, in `resources/icons` as SVG files on a 24-point grid, drawn in theme
-colours (the word `currentColor` in a file is replaced). `logo.svg` is the program's logo, a price tag on teal;
-`app.ico` holds it at every size Windows uses, made with `tools/makeicon`. The key generator has its own `keygen.svg`
+colours (the word `currentColor` in a file is replaced). `logo.svg` is the program's logo, a gold price tag on navy
+(teal until 2026-12-17); `app.ico` holds it at every size Windows uses, made with `tools/makeicon`, and must be made
+again after the logo changes. The key generator has its own `keygen.svg`
 and `keygen.ico`.
 
 ## 3. Main window
@@ -249,28 +264,65 @@ The sale on the left, the customer, payment and totals on the right; everything 
   sale, a note, and (admins) the date. When an admin sells more than is on hand, "Why more than is on hand" appears.
 - **Sold on and delivery.** When the shop has e-shops, "Sold on" offers "In the shop" or an e-shop, and then the
   e-shop's order number; a product listed there sells at its price there. **Delivery...** opens the delivery dialog;
-  beside it a line says "Taken away" or where the goods go, by whom and the fee.
+  beside it a line says "Taken away" or where the goods go, by whom and the fee (in the currency it was typed in),
+  or "free delivery" when the shop pays, and "not paid now goes on account" for a delivery on the customer's account.
 - **Customer.** A searchable list, walk-in first. **New** adds a customer without leaving (what was typed starts the
   name, or the phone when it is mostly digits). Under it: what they owe, their credit and their limit, or "A walk-in
-  customer pays in full."
+  customer pays in full, or the courier collects it on delivery."
 - **Payment.** Method, the currency when the method takes several, the amount (Enter adds it; Enter in an empty box
   pays the rest), **Add**, **Pay the rest**; the payments with Remove. "Change in" appears when the change could be
   given in more than one currency.
 - **Totals.** The total in large type, then the delivery fee, the goods and discounts, returned goods, credit used,
   paid and rounding, and the last figure: **To pay** (red), **On account**, **On delivery**, **Change** (green) or
-  **To refund**.
-- **Complete sale** (Ctrl+S). A walk-in with nothing paid pays the rest with the chosen method; a customer with nothing
-  paid is asked whether it goes on their account (an admin is also warned past the credit limit), unless the sale is
-  delivered, when the courier collects it. What a clerk may
-  not do alone opens the approval dialog. The message gives the sale's number and total and the change or refund to
-  hand over; the receipt prints if Settings > Selling says so. **New sale**, **Print last receipt** and **Last
-  receipt as PDF** are under the lines.
+  **To refund**. The card has a soft shadow in the colourful style.
+- **Complete sale** (Ctrl+S). A walk-in with nothing paid pays the rest with the chosen method, unless the sale is
+  delivered, when the courier collects it (FR-D2); a customer with nothing paid is asked whether it goes on their
+  account (an admin is also warned past the credit limit), unless the courier collects it. A delivery put on the
+  customer's account is asked about like any sale on account (FR-D6). What a clerk may not do alone opens the
+  approval dialog. The message gives the sale's number and total and the change or refund to hand over; the receipt
+  prints if Settings > Selling says so; then the bill opens. **New sale**, **Print last receipt** and **Last receipt
+  as PDF** are under the lines.
 - **Exchange.** Started from Sales > Take a return: the heading says Exchange and a bar says what comes back and what
   it is worth, with **Cancel exchange**. The return and the new sale are saved together.
 
-**Delivery dialog.** The courier ("Choose later" first), the address and phone (the customer's unless changed), the
-delivery fee the customer pays, the courier fee (the courier's usual one when a courier is chosen), a note; **No
-delivery** (when one was chosen), Cancel and **OK**.
+**Delivery dialog.** The courier ("Choose later" first), the address and phone (the customer's unless changed; a
+walk-in's are typed), **Paid by** ("The customer, on the bill" or "The shop: free delivery", which clears and greys
+the delivery fee), the delivery fee and the courier fee (the courier's usual one when a courier is chosen), each with
+its currency when the shop has more than one, and beside it what it comes to in the home currency at today's rate (or
+that there is no rate); **Not paid now** ("The courier collects it" or "On the customer's account", greyed out for a
+walk-in, with a tooltip saying why); a note; a hint on the two fees; **No delivery** (when one was chosen), Cancel
+and **OK**.
+
+**The bill** (FR-S15, `BillDialog`). After every sale and exchange, over the Sell page, in the manner of Material
+Design:
+
+```text
++------------------------------------------------------------------------------------+
+| (tick)  Sale S-2026-000123 completed                                               |
+|         2026-12-17 14:05, served by mary                                           |
++------------------------------------------------------------------------------------+
+| +---------------------------------------------+  Receipt                           |
+| | Total                                       |  +--------------------------+     |
+| | 35.00                                       |  |   the receipt as it      |     |
+| | Customer                     Walk-in customer|  |   prints, scrolling      |     |
+| | Paid by Cash                           50.00|  |                          |     |
+| | Change to give                         15.00|  |                          |     |
+| | Delivery     To 5 Low Road by Fast Bikes, fee 5.00                         |     |
+| | Collect on delivery / On account / Balance  |  +--------------------------+     |
+| +---------------------------------------------+                                    |
+| message line                                                                       |
+| [Print] [Save as PDF]                                               [+ New sale]   |
++------------------------------------------------------------------------------------+
+```
+
+The heading is a navy band with a gold tick in the colourful style (green on pale green in the plain one); the
+figures are on a white card with a gold stripe and a soft shadow; the total is in display type. Rows show only what
+applies: the e-shop order, returned goods, credit used, each payment (one in another currency with its home value),
+the change in its currency, the delivery (free, or the fee as typed), then what is collected on delivery, what goes
+on the customer's account and by when, or "Paid in full". A refund to give after an exchange, or why the receipt
+didn't print, is said under them. **New sale** is the default button, so Enter (or Esc) closes it and the cursor goes
+back to the product box (D17). It opens without blocking the program (`showBill`); tests note the sale instead
+(`setBillHookForTests`).
 
 **Approval dialog.** "This needs an admin's approval", each reason on its own line, the admin (those with a PIN are
 marked "(PIN)"), "PIN or password", a note, Cancel and **Approve**. After too many wrong PINs, approval by PIN stops
@@ -294,8 +346,9 @@ Six tabs:
 - **Returns**: dates; the returns (number, date, sale, customer, value, refunded, status) and the chosen one's lines;
   admins void one with a reason.
 - **Deliveries**: show "Waiting and out" or all, and a courier; the deliveries (sale, date, customer, address,
-  courier, status, cash to collect or collected). The chosen one on the right: its sale, total and fee, what the
-  courier collects; while it is open the courier, address, phone, courier fee and note with **Save changes**, then
+  courier, status, cash to collect or collected; a walk-in shows as "Walk-in customer"). The chosen one on the right:
+  its sale, total and fee (as typed, or "free delivery"), what the courier collects or that it goes on the customer's
+  account; while it is open the courier, address, phone, courier fee and note with **Save changes**, then
   **Send out**, **Back to waiting** and **Delivered**; a reason box, "Keep what was paid as credit", **Cancel
   delivery** (while waiting) and **Not delivered** (while out), which bring the goods back and refund or keep what
   was paid.
@@ -548,9 +601,10 @@ Drawn with QPainter in `ink` on `paper`, so they print the same on any printer a
 
 - **Receipt**: the logo, the shop's name, address, phone and tax number, the header; the sale's number and time, who
   served, the customer, the e-shop and its order number, where it is delivered; the lines (on an 80 mm roll the name, then quantity x price and the amount; on A5 or A4 in
-  four columns), line discounts; goods, discounts, the delivery fee and the total in large type; returned goods and credit used; each
-  payment (one in another currency with its home value), change, rounding; what is owed and by when, or what is
-  paid on delivery; returns made
+  four columns), line discounts; goods, discounts, the delivery fee (with the amount typed in another currency beside
+  it, or "Free" when the shop pays) and the total in large type; returned goods and credit used; each
+  payment (one in another currency with its home value), change, rounding; what is owed and by when (also for a
+  delivery on the customer's account), or what is paid on delivery; returns made
   against it; the return policy and the footer; and the sale's number as a Code 128 barcode, which the return tab's
   find box reads. A voided sale's receipt says VOID at the top. On a roll the page is as long as the receipt.
 - **Payment receipt**: the shop, the payment's number and time, who took it, the customer; the method and amount in

@@ -31,6 +31,7 @@ QFrame *figureCard(QWidget *parent, const QString &title, const char *name, QLab
                    const char *accent)
 {
     QFrame *frame = card(parent, accent);
+    ui::addShadow(frame); // FR-T3: the cards that hold figures have a soft shadow
     auto *layout = new QVBoxLayout(frame);
     QLabel *heading = ui::plainLabel(title, frame);
     heading->setProperty("role", QStringLiteral("cardTitle")); // tinted in the colourful style (FR-T3)

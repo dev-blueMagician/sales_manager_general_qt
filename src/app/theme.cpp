@@ -3,6 +3,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QFile>
+#include <QGraphicsDropShadowEffect>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -37,6 +38,7 @@ struct Theme
     int small = 9;
     int normal = 10;
     int large = 15;
+    int display = 24;
     QHash<QString, QColor> colors;
     QList<QColor> chart;
     QHash<QString, QIcon> icons;
@@ -74,6 +76,7 @@ void applyJson(Theme &t, const QJsonObject &root)
     t.small = fonts.value(QStringLiteral("small")).toInt(t.small);
     t.normal = fonts.value(QStringLiteral("normal")).toInt(t.normal);
     t.large = fonts.value(QStringLiteral("large")).toInt(t.large);
+    t.display = fonts.value(QStringLiteral("display")).toInt(t.display);
     const QJsonObject colors = root.value(QStringLiteral("colors")).toObject();
     for (auto it = colors.begin(); it != colors.end(); ++it) {
         const QColor c(it.value().toString());
@@ -253,8 +256,14 @@ void setLook(Look look)
     if (t.look == look)
         return;
     t.look = look;
-    if (auto *app = qobject_cast<QApplication *>(QCoreApplication::instance()))
+    if (auto *app = qobject_cast<QApplication *>(QCoreApplication::instance())) {
         app->setStyleSheet(styleSheet());
+        // Cards' shadows belong to the colourful style (addShadow).
+        for (QWidget *w : QApplication::allWidgets()) {
+            if (w->property("shadow").toBool() && w->graphicsEffect())
+                w->graphicsEffect()->setEnabled(look == Look::Colourful);
+        }
+    }
 }
 
 Look currentLook()
@@ -269,12 +278,20 @@ QString sidebarIconColor(const QString &icon)
     return QStringLiteral("page") + icon.left(1).toUpper() + icon.mid(1);
 }
 
+QString headerIconColor()
+{
+    return theme().look == Look::Plain ? QStringLiteral("muted") : QStringLiteral("headerIcon");
+}
+
 QFont themeFont(FontStyle style, FontSize size)
 {
     ensureLoaded();
     const Theme &t = theme();
     QFont font(style == FontStyle::Heading ? t.headingFamily : t.textFamily);
-    const int points = size == FontSize::Small ? t.small : size == FontSize::Large ? t.large : t.normal;
+    const int points = size == FontSize::Small     ? t.small
+                       : size == FontSize::Large   ? t.large
+                       : size == FontSize::Display ? t.display
+                                                   : t.normal;
     font.setPointSize(points);
     if (style == FontStyle::Heading) {
         // CSS weights to Qt's scale: 400 Normal, 500 Medium, 600 DemiBold, 700 Bold, 800 ExtraBold.
@@ -380,6 +397,23 @@ QLabel *hintLabel(const QString &text, QWidget *parent)
 QLabel *plainLabel(const QString &text, QWidget *parent)
 {
     return makeLabel(text, parent, nullptr, FontStyle::Text, FontSize::Normal);
+}
+
+QLabel *displayLabel(const QString &text, QWidget *parent)
+{
+    return makeLabel(text, parent, "display", FontStyle::Heading, FontSize::Display);
+}
+
+void addShadow(QWidget *card)
+{
+    ensureLoaded();
+    auto *effect = new QGraphicsDropShadowEffect(card);
+    effect->setBlurRadius(22);
+    effect->setOffset(0, 3);
+    effect->setColor(themeColor(QStringLiteral("shadow")));
+    effect->setEnabled(theme().look == Look::Colourful);
+    card->setGraphicsEffect(effect);
+    card->setProperty("shadow", true);
 }
 
 QString buttonVariant(const QString &objectName)

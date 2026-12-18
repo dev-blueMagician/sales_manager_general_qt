@@ -857,7 +857,9 @@ Report ReportService::courierStatement(const ReportOptions &o) const
     QList<Delivery> list = m_deliveries.deliveries(f);
     std::reverse(list.begin(), list.end());
     for (const Delivery &d : list) {
-        deliveries.addRow({textCell(d.saleNumber), dateCell(d.saleDate), textCell(d.customerName),
+        // A walk-in's delivery has no customer (FR-D2).
+        deliveries.addRow({textCell(d.saleNumber), dateCell(d.saleDate),
+                           textCell(d.customerId == 0 ? T("report.walkInCustomer") : d.customerName),
                            textCell(deliveryStatusName(d.status)), dateCell(d.finishedDate), moneyCell(d.courierFee, h),
                            moneyCell(d.collected, h), moneyCell(d.handedOver, h)});
         if (d.status == DeliveryStatus::Delivered || d.status == DeliveryStatus::Failed)

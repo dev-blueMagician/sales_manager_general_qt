@@ -36,7 +36,9 @@ QString deliveryColumns()
                           "coalesce(d.finished_date, ''), d.collected, %1, coalesce((SELECT ho.number FROM "
                           "handover_deliveries h JOIN handovers ho ON ho.id = h.handover_id WHERE h.delivery_id = d.id AND "
                           "ho.status = 'posted' ORDER BY ho.id DESC LIMIT 1), ''), d.reason, coalesce(d.return_id, 0), "
-                          "coalesce(r.number, ''), coalesce(e.name, ''), s.eshop_order, coalesce(u.username, '') "
+                          "coalesce(r.number, ''), coalesce(e.name, ''), s.eshop_order, coalesce(u.username, ''), "
+                          "d.shop_pays, d.on_account, coalesce(d.fee_currency, ''), coalesce(d.fee_amount, 0), "
+                          "coalesce(d.courier_fee_currency, ''), coalesce(d.courier_fee_amount, 0) "
                           "FROM deliveries d JOIN sales s ON s.id = d.sale_id LEFT JOIN customers c ON c.id = s.customer_id "
                           "LEFT JOIN couriers co ON co.id = d.courier_id LEFT JOIN customer_returns r ON r.id = d.return_id "
                           "LEFT JOIN eshops e ON e.id = s.eshop_id LEFT JOIN users u ON u.id = d.changed_by")
@@ -72,6 +74,12 @@ Delivery deliveryFromRow(const QSqlQuery &q)
     d.eshopName = q.value(24).toString();
     d.eshopOrder = q.value(25).toString();
     d.changedBy = q.value(26).toString();
+    d.shopPays = q.value(27).toInt() == 1;
+    d.onAccount = q.value(28).toInt() == 1;
+    d.feeCurrency = q.value(29).toString();
+    d.feeAmount = q.value(30).toLongLong();
+    d.courierFeeCurrency = q.value(31).toString();
+    d.courierFeeAmount = q.value(32).toLongLong();
     return d;
 }
 
@@ -302,14 +310,15 @@ QList<Delivery> DeliveryService::deliveries(const DeliveryFilter &filter) const
         {QStringLiteral("courier"), QStringLiteral("co.name")},
         {QStringLiteral("status"), QStringLiteral("d.status")},
         {QStringLiteral("cash"),
-         QStringLiteral("nullif(CASE WHEN d.status IN ('waiting', 'out') THEN s.total ELSE d.collected END, 0)")}};
+         QStringLiteral("nullif(CASE WHEN d.status IN ('waiting', 'out') AND d.on_account = 0 THEN s.total WHEN "
+                        "d.status IN ('waiting', 'out') THEN 0 ELSE d.collected END, 0)")}};
     sql += orderBy(filter.order, columns, QStringLiteral("s.sale_date DESC, d.id DESC")) + QStringLiteral(" LIMIT 1000");
     QList<Delivery> list;
     QSqlQuery q = m_db.exec(sql, binds);
     while (q.next())
         list.append(deliveryFromRow(q));
     for (Delivery &d : list) {
-        if (d.open())
+        if (d.open() && !d.onAccount)
             d.toCollect = qMax<qint64>(m_receivables.outstanding(d.saleId), 0);
     }
     return list;
@@ -321,7 +330,7 @@ Delivery DeliveryService::delivery(qint64 id) const
     if (!q.next())
         throw Error(T("deliveries.unknown"));
     Delivery d = deliveryFromRow(q);
-    if (d.open())
+    if (d.open() && !d.onAccount)
         d.toCollect = qMax<qint64>(m_receivables.outstanding(d.saleId), 0);
     return d;
 }
@@ -358,6 +367,10 @@ void DeliveryService::change(qint64 id, const DeliveryChange &change)
                              "changed_at = ?, changed_by = ? WHERE id = ?"),
               {change.courierId == 0 ? QVariant() : QVariant(change.courierId), address, change.phone.trimmed(),
                change.courierFee, change.note.trimmed(), toStoredTime(m_clock.nowUtc()), m_accounts.currentUser().id, id});
+    // A courier fee changed here is typed in the home currency (D18).
+    if (change.courierFee != d.courierFee)
+        m_db.exec(QStringLiteral("UPDATE deliveries SET courier_fee_currency = NULL, courier_fee_amount = NULL WHERE id = ?"),
+                  {id});
     m_audit.record(QStringLiteral("deliveryChanged"), d.saleNumber);
     tx.commit();
 }
@@ -383,6 +396,9 @@ void DeliveryService::sendOut(qint64 id, qint64 courierId)
     m_db.exec(QStringLiteral("UPDATE deliveries SET status = 'out', courier_id = ?, courier_fee = ?, out_date = ?, "
                              "changed_at = ?, changed_by = ? WHERE id = ?"),
               {chosen, fee, toStoredDate(m_clock.today()), toStoredTime(m_clock.nowUtc()), m_accounts.currentUser().id, id});
+    if (fee != d.courierFee)
+        m_db.exec(QStringLiteral("UPDATE deliveries SET courier_fee_currency = NULL, courier_fee_amount = NULL WHERE id = ?"),
+                  {id});
     m_audit.record(QStringLiteral("deliverySentOut"), T("auditDetails.delivery").arg(d.saleNumber, c.name));
     tx.commit();
 }
@@ -411,8 +427,9 @@ void DeliveryService::markDelivered(qint64 id)
         throw Error(T("deliveries.notOut").arg(d.saleNumber, deliveryStatusName(d.status)));
     const QDate today = m_clock.today();
     Transaction tx(m_db);
-    // FR-D4: what the sale still owes is paid to the courier, who holds it until the handover.
-    const qint64 collected = qMax<qint64>(m_receivables.outstanding(d.saleId), 0);
+    // FR-D4: what the sale still owes is paid to the courier, who holds it until the handover. On account (FR-D6) the
+    // customer still owes it, as for any sale on credit.
+    const qint64 collected = d.onAccount ? 0 : qMax<qint64>(m_receivables.outstanding(d.saleId), 0);
     m_receivables.allocate(QStringLiteral("delivery"), id, d.saleId, collected, today);
     m_db.exec(QStringLiteral("UPDATE deliveries SET status = 'delivered', finished_date = ?, collected = ?, changed_at = ?, "
                              "changed_by = ? WHERE id = ?"),

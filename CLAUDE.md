@@ -105,6 +105,22 @@ release.
   `AccountService::setOwnLook()`, `ui::setLook()`, `resources/colourful.qss` over `style.qss`, the header's style
   button; `MainWindow` applies the user's look and puts the colourful one back when it closes). All ten steps are
   done.
+- Build step 11 (the changes of 2026-12-17, section 19, Q5 to Q8, D17 to D19) is **written but not yet built or
+  tested** (the toolchain is blocked, below), in migration 9: deliveries for walk-ins, whose address is typed and
+  whose courier collects it (FR-D2; the reported error was `sales.deliveryNeedsCustomer` after Sell added a
+  pay-the-rest payment); a named customer's delivery on their account, due by their terms and within their credit
+  limit (FR-D6: `deliveries.on_account`, `DeliveryInput::onAccount`; `markDelivered` collects nothing); deliveries
+  paid by the shop, with no fee on the bill (`shop_pays`), and both fees typed in any active currency at the sale
+  date's rate, the typed amounts kept beside the home ones (FR-D7: `fee_currency`, `fee_amount`,
+  `courier_fee_currency`, `courier_fee_amount`; `feeInHome()` in `sales.cpp`); the Delivery dialog's Paid by, fee
+  currencies and Not paid now; the bill after each sale (FR-S15: `BillDialog` and `showBill()` in `billdialog.h`,
+  opened with `open()`; tests set `setBillHookForTests()`); the receipt's free delivery and typed fee; and the navy
+  and gold colourful style (FR-T3: `theme.json`, `colourful.qss`, `ui::addShadow()`, `ui::displayLabel()` with
+  `FontSize::Display`, `ui::headerIconColor()`, the `check-circle` icon, the logo). New tests: `tst_options`'
+  `walkInDeliveries`, `deliveriesOnAccount`, `shopPaysAndFeesInAnyCurrency` and `upgradeKeepsOldDeliveries`;
+  `tst_screens`' `deliveriesForAnyone` and `billDialog`. To finish it: build with no warnings, run every test, fix
+  what fails, take the screenshots in both styles and look at them, and make `app.ico` again with `tools/makeicon`
+  (the logo is now navy and gold).
 - Later changes: the schema is released, so a change to it is a new migration at the end of `kMigrations`. As
   document tables are added, extend `kDocumentTables` in `stock.cpp` (document numbers beside movements),
   `kEntryDocuments` in `moneyaccounts.cpp` (document numbers beside account entries), the usage queries in
@@ -124,7 +140,7 @@ release.
 - In screens, read whether an optional box is in use with `!box->isHidden()`, never `isVisible()`, which is false
   whenever the page itself is hidden.
 - `tests/support` has `invariantProblems()`: call it at the end of every scenario that moves stock or money.
-- The repository is on GitHub: https://github.com/dev-blueMagician/sales_manager_general_qt (branch `main`), first
+- The repository is on GitHub: <https://github.com/dev-blueMagician/sales_manager_general_qt> (branch `main`), first
   pushed on 2026-12-13 after build step 10. Commit and push only when the user asks (D14). `.gitignore` keeps out
   `build/`, `dist/` and every `.exe` and `.dll`; only the mock key pair in `SalesKeygen/` gets through.
 
@@ -151,6 +167,9 @@ release.
   single-file program): the last section is renamed to a second `.rsrc` and grown over the appended data, so the size
   stays the same. Only a byte-for-byte match with the official file proves a program clean. Files without the .exe
   extension (`.node` add-ons, pkg's base binary) matched their official releases.
+- **Since 2026-12-17 Defender blocks the infected Qt and MinGW programs** ("Malicious binary reputation"), so nothing
+  builds on this PC until it is cleaned (a Defender Offline scan) and Qt, MinGW and Python are reinstalled from the
+  official installers. Never add Defender exclusions or restore quarantined files to get round it.
 - **Programs freshly built here get held open** for minutes, so the next link fails with "Permission denied" (or a
   run with "Device or resource busy"). On 2026-12-07 the holders were twelve orphaned workers of the infected
   `python.exe` (parent gone since 2026-12-03), stopped with the user's leave; earlier notes blamed `claude.exe`.

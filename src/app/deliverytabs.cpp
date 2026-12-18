@@ -8,6 +8,7 @@
 #include "theme.h"
 #include "uihelpers.h"
 
+#include <QButtonGroup>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDateEdit>
@@ -19,6 +20,7 @@
 #include <QLineEdit>
 #include <QMap>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QTableWidget>
 #include <QVBoxLayout>
 
@@ -29,6 +31,22 @@ namespace {
 QString dateText(const QDate &date)
 {
     return date.isValid() ? toStoredDate(date) : QString();
+}
+
+// A walk-in's delivery has no customer (FR-D2).
+QString customerText(const QString &name)
+{
+    return name.isEmpty() ? T("deliveriesTab.walkIn") : name;
+}
+
+// A delivery's fee as it was typed (FR-D7): in its own currency, with the home amount beside it.
+QString feeText(Services &services, qint64 home, const QString &typedCurrency, qint64 typedAmount)
+{
+    const Currency h = services.currencies.home();
+    if (typedCurrency.isEmpty() || typedCurrency == h.code)
+        return formatMoney(home, h);
+    return T("deliveryDialog.feeInHome")
+        .arg(formatMoneyCode(typedAmount, services.currencies.currency(typedCurrency)), formatMoney(home, h));
 }
 
 } // namespace
@@ -345,7 +363,7 @@ void DeliveriesTab::showList()
         const Delivery &d = m_list.at(i);
         ui::setCell(m_table, i, 0, d.saleNumber);
         ui::setCell(m_table, i, 1, dateText(d.saleDate));
-        ui::setCell(m_table, i, 2, d.customerName);
+        ui::setCell(m_table, i, 2, customerText(d.customerName));
         ui::setCell(m_table, i, 3, d.address);
         ui::setCell(m_table, i, 4, d.courierName);
         ui::setCell(m_table, i, 5, deliveryStatusName(d.status));
@@ -393,13 +411,20 @@ void DeliveriesTab::showDelivery(qint64 id)
     }
     m_title->setText(T("deliveriesTab.title").arg(d.saleNumber, deliveryStatusName(d.status)));
     QStringList parts;
-    parts << T("deliveriesTab.forCustomer").arg(d.customerName, formatMoney(d.saleTotal, home),
-                                                formatMoney(d.deliveryFee, home));
+    // FR-D7: a free delivery, or the fee as it was typed.
+    parts << (d.shopPays ? T("deliveriesTab.forCustomerFree").arg(customerText(d.customerName), formatMoney(d.saleTotal, home))
+                         : T("deliveriesTab.forCustomer")
+                               .arg(customerText(d.customerName), formatMoney(d.saleTotal, home),
+                                    feeText(m_services, d.deliveryFee, d.feeCurrency, d.feeAmount)));
     if (!d.eshopName.isEmpty())
         parts << T("deliveriesTab.eshopOrder").arg(d.eshopName, d.eshopOrder);
-    if (d.open())
+    if (d.open() && d.onAccount)
+        parts << T("deliveriesTab.onAccount");
+    else if (d.open())
         parts << (d.toCollect > 0 ? T("deliveriesTab.toCollect").arg(formatMoney(d.toCollect, home))
                                   : T("deliveriesTab.paid"));
+    else if (d.status == DeliveryStatus::Delivered && d.onAccount)
+        parts << T("deliveriesTab.deliveredOnAccount").arg(dateText(d.finishedDate));
     else if (d.status == DeliveryStatus::Delivered)
         parts << T("deliveriesTab.collected").arg(formatMoney(d.collected, home), dateText(d.finishedDate),
                                                   d.handoverNumber.isEmpty() ? T("deliveriesTab.notHandedOver")
@@ -428,8 +453,8 @@ void DeliveriesTab::setButtons()
     m_back->setEnabled(out);
     m_delivered->setEnabled(out);
     m_fail->setEnabled(out);
-    // What was paid can stay as credit only when something was paid at the counter.
-    m_keepAsCredit->setVisible(d.id == 0 || d.saleTotal - d.toCollect > 0);
+    // What was paid can stay as credit only when something was paid at the counter, by a named customer.
+    m_keepAsCredit->setVisible(d.id == 0 || (d.customerId != 0 && d.saleTotal - d.toCollect > 0));
     if (!m_keepAsCredit->isEnabled())
         m_keepAsCredit->setChecked(false);
 }
@@ -681,7 +706,7 @@ void CourierCashTab::courierChosen()
     for (int i = 0; i < m_held.size(); ++i) {
         const Delivery &d = m_held.at(i);
         ui::setCell(m_deliveries, i, 0, d.saleNumber);
-        ui::setCell(m_deliveries, i, 1, d.customerName);
+        ui::setCell(m_deliveries, i, 1, customerText(d.customerName));
         ui::setCell(m_deliveries, i, 2, formatAmount(d.held(), home.decimals), true);
         ui::setCell(m_deliveries, i, 3, formatAmount(d.courierFee, home.decimals), true);
         ui::setRowId(m_deliveries, i, d.id);
@@ -1122,31 +1147,88 @@ DeliveryDialog::DeliveryDialog(Services &services, const DeliveryInput &delivery
     m_address->setObjectName(QStringLiteral("deliveryAddress"));
     m_phone = new QLineEdit(this);
     m_phone->setObjectName(QStringLiteral("deliveryPhone"));
-    m_fee = new ui::NumberEdit(home.decimals, this);
-    m_fee->setObjectName(QStringLiteral("deliveryFee"));
-    m_courierFee = new ui::NumberEdit(home.decimals, this);
-    m_courierFee->setObjectName(QStringLiteral("courierFee"));
     m_note = new QLineEdit(this);
     m_note->setObjectName(QStringLiteral("deliveryNote"));
-    // The customer's address and phone unless others were typed.
+    // The customer's address and phone unless others were typed; a walk-in's are typed (FR-D2).
     Customer customer;
     if (customerId > 0)
         customer = services.customers.customer(customerId);
     m_address->setText(delivery.wanted && !delivery.address.isEmpty() ? delivery.address : customer.address);
     m_phone->setText(delivery.wanted && !delivery.phone.isEmpty() ? delivery.phone : customer.phone);
-    m_fee->setValue(delivery.wanted ? delivery.fee : 0);
+    if (customerId <= 0)
+        m_address->setPlaceholderText(T("deliveryDialog.walkInAddress"));
     m_note->setText(delivery.note);
-    QLabel *feeCurrency = nullptr;
-    QLabel *courierFeeCurrency = nullptr;
+
+    // Who pays the delivery (FR-D7).
+    m_customerPays = new QRadioButton(T("deliveryDialog.customerPays"), this);
+    m_customerPays->setObjectName(QStringLiteral("customerPays"));
+    m_shopPays = new QRadioButton(T("deliveryDialog.shopPays"), this);
+    m_shopPays->setObjectName(QStringLiteral("shopPays"));
+    auto *payers = new QButtonGroup(this);
+    payers->addButton(m_customerPays);
+    payers->addButton(m_shopPays);
+    (delivery.wanted && delivery.shopPays ? m_shopPays : m_customerPays)->setChecked(true);
+    auto *payerRow = new QHBoxLayout;
+    payerRow->setContentsMargins(0, 0, 0, 0);
+    payerRow->addWidget(m_customerPays);
+    payerRow->addWidget(m_shopPays);
+    payerRow->addStretch();
+
+    // The fees, each in any active currency (FR-D7).
+    m_fee = new ui::NumberEdit(home.decimals, this);
+    m_fee->setObjectName(QStringLiteral("deliveryFee"));
+    m_feeCurrency = currencyBox(QStringLiteral("deliveryFeeCurrency"), delivery.wanted ? delivery.feeCurrency : QString(),
+                                m_fee);
+    m_feeInHome = ui::hintLabel(QString(), this);
+    m_feeInHome->setObjectName(QStringLiteral("deliveryFeeInHome"));
+    m_feeRow = new QWidget(this);
+    auto *feeLayout = new QHBoxLayout(m_feeRow);
+    feeLayout->setContentsMargins(0, 0, 0, 0);
+    feeLayout->addWidget(m_fee, 1);
+    feeLayout->addWidget(m_feeCurrency);
+    feeLayout->addWidget(m_feeInHome, 1);
+    m_fee->setValue(delivery.wanted && !delivery.shopPays ? delivery.fee : 0);
+    m_courierFee = new ui::NumberEdit(home.decimals, this);
+    m_courierFee->setObjectName(QStringLiteral("courierFee"));
+    m_courierFeeCurrency =
+        currencyBox(QStringLiteral("courierFeeCurrency"),
+                    delivery.wanted && delivery.courierFee >= 0 ? delivery.courierFeeCurrency : QString(), m_courierFee);
+    m_courierFeeInHome = ui::hintLabel(QString(), this);
+    m_courierFeeInHome->setObjectName(QStringLiteral("courierFeeInHome"));
+    auto *courierFeeLayout = new QHBoxLayout;
+    courierFeeLayout->setContentsMargins(0, 0, 0, 0);
+    courierFeeLayout->addWidget(m_courierFee, 1);
+    courierFeeLayout->addWidget(m_courierFeeCurrency);
+    courierFeeLayout->addWidget(m_courierFeeInHome, 1);
+
+    // What isn't paid at the counter (FR-D4, FR-D6): only a named customer's can go on their account.
+    m_onDelivery = new QRadioButton(T("deliveryDialog.onDelivery"), this);
+    m_onDelivery->setObjectName(QStringLiteral("collectOnDelivery"));
+    m_onAccount = new QRadioButton(T("deliveryDialog.onAccount"), this);
+    m_onAccount->setObjectName(QStringLiteral("onAccount"));
+    auto *collection = new QButtonGroup(this);
+    collection->addButton(m_onDelivery);
+    collection->addButton(m_onAccount);
+    const bool named = customerId > 0;
+    m_onAccount->setEnabled(named);
+    if (!named)
+        m_onAccount->setToolTip(T("deliveryDialog.onAccountNeedsCustomer"));
+    (named && delivery.wanted && delivery.onAccount ? m_onAccount : m_onDelivery)->setChecked(true);
+    auto *collectionRow = new QHBoxLayout;
+    collectionRow->setContentsMargins(0, 0, 0, 0);
+    collectionRow->addWidget(m_onDelivery);
+    collectionRow->addWidget(m_onAccount);
+    collectionRow->addStretch();
+
     auto *form = new QFormLayout;
     form->addRow(T("deliveryDialog.courier"), m_courier);
     form->addRow(T("deliveryDialog.address"), m_address);
     form->addRow(T("deliveryDialog.phone"), m_phone);
-    form->addRow(T("deliveryDialog.fee"), ui::withSuffix(m_fee, &feeCurrency, this));
-    form->addRow(T("deliveryDialog.courierFee"), ui::withSuffix(m_courierFee, &courierFeeCurrency, this));
+    form->addRow(T("deliveryDialog.paidBy"), payerRow);
+    form->addRow(T("deliveryDialog.fee"), m_feeRow);
+    form->addRow(T("deliveryDialog.courierFee"), courierFeeLayout);
+    form->addRow(T("deliveryDialog.unpaid"), collectionRow);
     form->addRow(T("deliveryDialog.note"), m_note);
-    feeCurrency->setText(home.code);
-    courierFeeCurrency->setText(home.code);
     m_message = new ui::MessageLine(this);
     auto *remove = ui::button(T("deliveryDialog.none"), QStringLiteral("removeDelivery"), this);
     remove->setVisible(delivery.wanted);
@@ -1159,6 +1241,8 @@ DeliveryDialog::DeliveryDialog(Services &services, const DeliveryInput &delivery
     row->addWidget(cancel);
     row->addWidget(ok);
     auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(22, 18, 22, 16);
+    layout->setSpacing(10);
     layout->addWidget(ui::titleLabel(T("deliveryDialog.title"), this));
     layout->addLayout(form);
     layout->addWidget(ui::hintLabel(T("deliveryDialog.hint"), this));
@@ -1168,42 +1252,116 @@ DeliveryDialog::DeliveryDialog(Services &services, const DeliveryInput &delivery
         m_courierFee->setValue(delivery.courierFee);
     else
         courierChanged();
+    payerChanged();
+    showInHome();
     connect(m_courier, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &DeliveryDialog::courierChanged);
+    connect(m_customerPays, &QRadioButton::toggled, this, &DeliveryDialog::payerChanged);
+    connect(m_fee, &QLineEdit::textChanged, this, &DeliveryDialog::showInHome);
+    connect(m_courierFee, &QLineEdit::textChanged, this, &DeliveryDialog::showInHome);
+    connect(m_feeCurrency, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &DeliveryDialog::showInHome);
+    connect(m_courierFeeCurrency, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            &DeliveryDialog::showInHome);
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
     connect(ok, &QPushButton::clicked, this, &DeliveryDialog::accept);
     connect(remove, &QPushButton::clicked, this, &DeliveryDialog::removeDelivery);
-    resize(480, sizeHint().height());
+    resize(560, sizeHint().height());
+}
+
+// The home currency and every other active one; hidden when the shop uses only its own. Choosing one sets the
+// box's decimals.
+QComboBox *DeliveryDialog::currencyBox(const QString &objectName, const QString &current, ui::NumberEdit *edit)
+{
+    const QString home = m_services.currencies.homeCode();
+    auto *combo = new QComboBox(this);
+    combo->setObjectName(objectName);
+    combo->setProperty("plainList", true);
+    combo->addItem(home, home);
+    for (const Currency &c : m_services.currencies.currencies(true)) {
+        if (c.code != home)
+            combo->addItem(c.code, c.code);
+    }
+    combo->setCurrentIndex(qMax(0, ui::indexOfData(combo, current.isEmpty() ? home : current)));
+    combo->setVisible(combo->count() > 1);
+    edit->setDecimals(m_services.currencies.currency(combo->currentData().toString()).decimals);
+    connect(combo, QOverload<int>::of(&QComboBox::currentIndexChanged), edit, [this, combo, edit]() {
+        edit->setDecimals(m_services.currencies.currency(combo->currentData().toString()).decimals);
+    });
+    return combo;
 }
 
 void DeliveryDialog::courierChanged()
 {
+    // The courier's usual fee is in the home currency.
     const qint64 id = m_courier->currentData().toLongLong();
+    m_courierFeeCurrency->setCurrentIndex(0);
     m_courierFee->setValue(id != 0 ? m_services.deliveries.courier(id).defaultFee : 0);
+}
+
+void DeliveryDialog::payerChanged()
+{
+    // A free delivery puts nothing on the bill (D18).
+    const bool customer = m_customerPays->isChecked();
+    m_feeRow->setEnabled(customer);
+    if (!customer)
+        m_fee->setValue(0);
+}
+
+// What a fee typed in another currency comes to in the home currency, at today's rate.
+QString DeliveryDialog::inHomeText(ui::NumberEdit *edit, QComboBox *currency) const
+{
+    const Currency home = m_services.currencies.home();
+    const QString code = currency->currentData().toString();
+    qint64 amount = 0;
+    if (code.isEmpty() || code == home.code || !edit->value(&amount) || amount == 0)
+        return QString();
+    qint64 rate = 0;
+    try {
+        rate = m_services.currencies.rateFor(code, m_services.clock.today());
+    } catch (const Error &) {
+        return T("deliveryDialog.noRate").arg(code);
+    }
+    const Currency c = m_services.currencies.currency(code);
+    return T("deliveryDialog.inHome").arg(formatMoney(toHome(amount, c.decimals, rate, home.decimals), home));
+}
+
+void DeliveryDialog::showInHome()
+{
+    m_feeInHome->setText(inHomeText(m_fee, m_feeCurrency));
+    m_courierFeeInHome->setText(inHomeText(m_courierFee, m_courierFeeCurrency));
 }
 
 void DeliveryDialog::accept()
 {
+    const QString home = m_services.currencies.homeCode();
     DeliveryInput d;
     d.wanted = true;
     d.courierId = m_courier->currentData().toLongLong();
     d.address = m_address->text().trimmed();
     d.phone = m_phone->text().trimmed();
     d.note = m_note->text().trimmed();
+    d.shopPays = m_shopPays->isChecked();
+    d.onAccount = m_onAccount->isChecked() && m_onAccount->isEnabled();
     if (d.address.isEmpty()) {
         m_message->showError(T("sales.deliveryAddressMissing"));
         ui::focusField(this, QStringLiteral("deliveryAddress"));
         return;
     }
-    if (!m_fee->value(&d.fee)) {
-        m_message->showError(T("sales.deliveryFeeInvalid"));
-        ui::focusField(this, QStringLiteral("deliveryFee"));
-        return;
+    if (!d.shopPays) {
+        if (!m_fee->value(&d.fee)) {
+            m_message->showError(T("sales.deliveryFeeInvalid"));
+            ui::focusField(this, QStringLiteral("deliveryFee"));
+            return;
+        }
+        const QString code = m_feeCurrency->currentData().toString();
+        d.feeCurrency = code == home ? QString() : code;
     }
     if (!m_courierFee->value(&d.courierFee)) {
         m_message->showError(T("sales.deliveryFeeInvalid"));
         ui::focusField(this, QStringLiteral("courierFee"));
         return;
     }
+    const QString courierCode = m_courierFeeCurrency->currentData().toString();
+    d.courierFeeCurrency = courierCode == home ? QString() : courierCode;
     m_result = d;
     QDialog::accept();
 }

@@ -30,15 +30,19 @@ class SettingsService;
 class StockService;
 
 // A delivery sale's details (FR-D2). Stock leaves when the sale is saved; what isn't paid at the counter is collected
-// by the courier on delivery.
+// by the courier on delivery, or goes on the customer's account (FR-D6). A walk-in's delivery types its address.
 struct DeliveryInput
 {
     bool wanted = false;
     qint64 courierId = 0;   // 0 until one is chosen
     QString address;        // empty for the customer's
     QString phone;          // empty for the customer's
-    qint64 fee = 0;         // charged to the customer: part of the sale's total, not goods
-    qint64 courierFee = -1; // what the shop pays the courier; -1 for the courier's usual fee
+    qint64 fee = 0;         // charged to the customer: part of the sale's total, not goods; in feeCurrency
+    QString feeCurrency;    // the currency the fee is typed in; empty for the home currency (FR-D7)
+    qint64 courierFee = -1; // what the shop pays the courier, in courierFeeCurrency; -1 for the courier's usual fee
+    QString courierFeeCurrency; // empty for the home currency
+    bool shopPays = false;  // a free delivery: no fee on the bill, the shop bears the courier's fee (FR-D7)
+    bool onAccount = false; // what isn't paid at the counter goes on the customer's account, not to the courier (FR-D6)
     QString note;
 };
 
@@ -118,8 +122,15 @@ struct SaleDelivery
     QString courierName;
     QString address;
     QString phone;
-    qint64 courierFee = 0;
+    qint64 courierFee = 0;  // home minor units
     QString note;
+    bool shopPays = false;  // a free delivery (FR-D7)
+    bool onAccount = false; // what the sale left unpaid is on the customer's account, not collected (FR-D6)
+    // The fees as typed (FR-D7): the currency is empty, and the amount 0, when typed in the home currency.
+    QString feeCurrency;
+    qint64 feeAmount = 0;
+    QString courierFeeCurrency;
+    qint64 courierFeeAmount = 0;
 };
 
 struct SalePayment

@@ -4,6 +4,7 @@
 #include "accountdialogs.h"
 #include "approvaldialog.h"
 #include "backuptabs.h"
+#include "billdialog.h"
 #include "consignmentpage.h"
 #include "reportspage.h"
 #include "chartview.h"
@@ -53,12 +54,15 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QFrame>
+#include <QGraphicsEffect>
 #include <QImage>
 #include <QPainter>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSpinBox>
@@ -159,6 +163,8 @@ private slots:
     void clerkDayClose();
     void booksAndMoneySettings();
     void deliveriesAtTheCounter();
+    void deliveriesForAnyone();
+    void billDialog();
     void paymentsInAnyCurrencyScreens();
     void consignmentScreens();
     void eshopScreens();
@@ -170,6 +176,7 @@ private slots:
 
 private:
     QStringList m_dialogTexts;
+    QList<qint64> m_bills; // the sales whose bill would have been shown
     ui::InputHelper *m_helper = nullptr;
 };
 
@@ -183,6 +190,8 @@ void TstScreens::initTestCase()
         m_dialogTexts.append(text);
         return true;
     });
+    // FR-S15: the bill after each sale is noted rather than shown; billDialog() opens one itself.
+    setBillHookForTests([this](qint64 saleId, const QStringList &) { m_bills.append(saleId); });
 }
 
 void TstScreens::activation()
@@ -1932,6 +1941,9 @@ void TstScreens::looks()
         QCOMPARE(look->text(), T("header.plainStyle"));
         auto *sidebar = child<QListWidget>(&window, "sidebar");
         const QImage homeIcon = sidebar->item(0)->icon().pixmap(20).toImage();
+        // The header's icons are gold on its navy (navy and gold, 2026-12-17), grey in the plain style.
+        auto *password = child<QPushButton>(&window, "accountButton");
+        const QImage passwordIcon = password->icon().pixmap(16).toImage();
         for (int i = 0; i < shown.size(); ++i) {
             window.showPage(shown.at(i));
             snap(&window, colourfulNames[i]);
@@ -1942,6 +1954,16 @@ void TstScreens::looks()
         QCOMPARE(look->text(), T("header.colourfulStyle"));
         QVERIFY(env.services().accounts.currentUser().plainLook);
         QVERIFY(sidebar->item(0)->icon().pixmap(20).toImage() != homeIcon);
+        QVERIFY(password->icon().pixmap(16).toImage() != passwordIcon);
+        // Cards' shadows belong to the colourful style.
+        QWidget *shadowed = nullptr;
+        for (QFrame *f : window.findChildren<QFrame *>()) {
+            if (f->property("shadow").toBool() && !shadowed)
+                shadowed = f;
+        }
+        QVERIFY(shadowed);
+        QVERIFY(shadowed->graphicsEffect());
+        QVERIFY(!shadowed->graphicsEffect()->isEnabled());
         for (int i = 0; i < shown.size(); ++i) {
             window.showPage(shown.at(i));
             snap(&window, plainNames[i]);
@@ -2084,6 +2106,257 @@ void TstScreens::deliveriesAtTheCounter()
     home.refresh();
     QVERIFY(child<QWidget>(&home, "couriersHold")->parentWidget()->isHidden());
     QVERIFY(test::invariantProblems(env.db).isEmpty());
+}
+
+// Build step 11: a walk-in's delivery collected and handed over (FR-D2), a named customer's on their account and
+// paid later (FR-D6), a fee typed in another currency, and a free delivery whose courier fee the shop pays (FR-D7).
+void TstScreens::deliveriesForAnyone()
+{
+    test::Env env;
+    env.setUpShop();
+    Services &s = env.services();
+    const qint64 kettle = addSellable(env, QStringLiteral("Kettle"), 3000, 10);
+    Courier courier;
+    courier.name = QStringLiteral("Fast Bikes");
+    courier.defaultFee = 300;
+    const qint64 fast = s.deliveries.saveCourier(courier);
+    Currency xts;
+    xts.code = QStringLiteral("XTS");
+    xts.name = QStringLiteral("Test money");
+    xts.symbol = QStringLiteral("T");
+    xts.decimals = 0;
+    s.currencies.addCurrency(xts, true);
+    qint64 rate = 0;
+    parseRate(QStringLiteral("0.33"), &rate);
+    s.currencies.setRate(xts.code, env.clock.today(), rate);
+    Customer c;
+    c.name = QStringLiteral("Ann Lee");
+    c.address = QStringLiteral("1 High Street");
+    const qint64 ann = s.customers.save(c);
+
+    SellPage sell(s);
+    sell.resize(1100, 640);
+    sell.show();
+
+    // A walk-in: the address is typed, nothing can go on an account, and the courier collects it all.
+    sell.addProduct(kettle);
+    DeliveryInput walkIn;
+    {
+        DeliveryDialog dialog(s, DeliveryInput(), 0, &sell);
+        dialog.show();
+        QVERIFY(!child<QRadioButton>(&dialog, "onAccount")->isEnabled());
+        QVERIFY(child<QRadioButton>(&dialog, "collectOnDelivery")->isChecked());
+        QVERIFY(child<QRadioButton>(&dialog, "customerPays")->isChecked());
+        // Another currency is active, so the fee can be typed in it.
+        QVERIFY(!child<QComboBox>(&dialog, "deliveryFeeCurrency")->isHidden());
+        auto *courierBox = child<QComboBox>(&dialog, "courier");
+        courierBox->setCurrentIndex(ui::indexOfData(courierBox, fast));
+        child<QLineEdit>(&dialog, "deliveryFee")->setText(QStringLiteral("5"));
+        click(&dialog, "saveDelivery");
+        QVERIFY(dialog.result() != int(QDialog::Accepted));
+        child<QLineEdit>(&dialog, "deliveryAddress")->setText(QStringLiteral("5 Low Road"));
+        click(&dialog, "saveDelivery");
+        QCOMPARE(dialog.result(), int(QDialog::Accepted));
+        walkIn = dialog.delivery();
+    }
+    QVERIFY(walkIn.wanted);
+    QVERIFY(!walkIn.onAccount);
+    sell.setDelivery(walkIn);
+    QCOMPARE(sell.preview().total, qint64(3500));
+    m_dialogTexts.clear();
+    m_bills.clear();
+    click(&sell, "saveSale");
+    QVERIFY(m_dialogTexts.isEmpty());
+    const qint64 walkInSale = sell.lastSaleId();
+    QVERIFY(walkInSale != 0);
+    QCOMPARE(m_bills.size(), 1);
+    QCOMPARE(m_bills.first(), walkInSale);
+    Sale sale = s.sales.sale(walkInSale);
+    QCOMPARE(sale.customerId, qint64(0));
+    QVERIFY(sale.payments.isEmpty());
+    QCOMPARE(sale.outstanding, qint64(3500));
+    QCOMPARE(sale.delivery.address, QStringLiteral("5 Low Road"));
+    QVERIFY(!sale.delivery.onAccount);
+    const qint64 walkInDelivery = s.deliveries.deliveryForSale(walkInSale);
+    QCOMPARE(s.deliveries.delivery(walkInDelivery).toCollect, qint64(3500));
+    s.deliveries.sendOut(walkInDelivery);
+    s.deliveries.markDelivered(walkInDelivery);
+    QCOMPARE(s.deliveries.delivery(walkInDelivery).collected, qint64(3500));
+    QCOMPARE(s.sales.sale(walkInSale).outstanding, qint64(0));
+    const qint64 drawer = s.money.cashDrawer(s.currencies.homeCode());
+    const qint64 before = s.money.account(drawer).balance;
+    HandoverInput handover;
+    handover.courierId = fast;
+    s.deliveries.handOver(handover);
+    QCOMPARE(s.money.account(drawer).balance, before + 3500 - 300);
+
+    // Ann's delivery goes on her account, its fee typed in another currency.
+    sell.addProduct(kettle);
+    sell.setCustomer(ann);
+    DeliveryInput onAccount;
+    {
+        DeliveryDialog dialog(s, DeliveryInput(), ann, &sell);
+        dialog.show();
+        QCOMPARE(child<QLineEdit>(&dialog, "deliveryAddress")->text(), QStringLiteral("1 High Street"));
+        auto *courierBox = child<QComboBox>(&dialog, "courier");
+        courierBox->setCurrentIndex(ui::indexOfData(courierBox, fast));
+        auto *accountChoice = child<QRadioButton>(&dialog, "onAccount");
+        QVERIFY(accountChoice->isEnabled());
+        accountChoice->setChecked(true);
+        auto *feeCurrency = child<QComboBox>(&dialog, "deliveryFeeCurrency");
+        feeCurrency->setCurrentIndex(ui::indexOfData(feeCurrency, xts.code));
+        child<QLineEdit>(&dialog, "deliveryFee")->setText(QStringLiteral("10"));
+        QVERIFY(!child<QLabel>(&dialog, "deliveryFeeInHome")->text().isEmpty());
+        snap(&dialog, "delivery-dialog-on-account");
+        click(&dialog, "saveDelivery");
+        QCOMPARE(dialog.result(), int(QDialog::Accepted));
+        onAccount = dialog.delivery();
+    }
+    QVERIFY(onAccount.onAccount);
+    QCOMPARE(onAccount.feeCurrency, xts.code);
+    QCOMPARE(onAccount.fee, qint64(10));
+    sell.setDelivery(onAccount);
+    const qint64 feeHome = toHome(10, 0, rate, s.currencies.home().decimals);
+    QVERIFY(feeHome > 0);
+    QCOMPARE(sell.preview().deliveryFee, feeHome);
+    QVERIFY(child<QLabel>(&sell, "deliveryText")->text().contains(xts.code));
+    snap(&sell, "sell-delivery-on-account");
+    m_dialogTexts.clear();
+    click(&sell, "saveSale");
+    // Put on her account, so it is asked first.
+    QCOMPARE(m_dialogTexts.size(), 1);
+    const qint64 accountSale = sell.lastSaleId();
+    QVERIFY(accountSale != walkInSale);
+    sale = s.sales.sale(accountSale);
+    QCOMPARE(sale.customerId, ann);
+    QVERIFY(sale.delivery.onAccount);
+    QCOMPARE(sale.delivery.feeCurrency, xts.code);
+    QCOMPARE(sale.delivery.feeAmount, qint64(10));
+    QCOMPARE(sale.deliveryFee, feeHome);
+    QCOMPARE(sale.outstanding, 3000 + feeHome);
+    QVERIFY(sale.dueDate.isValid());
+    const qint64 accountDelivery = s.deliveries.deliveryForSale(accountSale);
+    QCOMPARE(s.deliveries.delivery(accountDelivery).toCollect, qint64(0));
+    s.deliveries.sendOut(accountDelivery);
+    s.deliveries.markDelivered(accountDelivery);
+    // Delivered, nothing collected: Ann still owes it, and pays it later.
+    QCOMPARE(s.deliveries.delivery(accountDelivery).collected, qint64(0));
+    QCOMPARE(s.sales.sale(accountSale).outstanding, 3000 + feeHome);
+    CustomerPaymentInput pay;
+    pay.customerId = ann;
+    pay.methodId = cashMethodOf(env);
+    pay.amount = 3000 + feeHome;
+    s.customerPayments.pay(pay);
+    QCOMPARE(s.sales.sale(accountSale).outstanding, qint64(0));
+    QVERIFY(!ui::receiptImage(s, accountSale, 150).isNull());
+
+    // A free delivery: the shop pays the courier, and the bill has no delivery fee.
+    sell.addProduct(kettle);
+    DeliveryInput shopPaid;
+    {
+        DeliveryDialog dialog(s, DeliveryInput(), 0, &sell);
+        dialog.show();
+        child<QLineEdit>(&dialog, "deliveryAddress")->setText(QStringLiteral("9 Hill Lane"));
+        auto *courierBox = child<QComboBox>(&dialog, "courier");
+        courierBox->setCurrentIndex(ui::indexOfData(courierBox, fast));
+        child<QLineEdit>(&dialog, "deliveryFee")->setText(QStringLiteral("5"));
+        child<QRadioButton>(&dialog, "shopPays")->setChecked(true);
+        QVERIFY(!child<QLineEdit>(&dialog, "deliveryFee")->isEnabled());
+        click(&dialog, "saveDelivery");
+        QCOMPARE(dialog.result(), int(QDialog::Accepted));
+        shopPaid = dialog.delivery();
+    }
+    QVERIFY(shopPaid.shopPays);
+    QCOMPARE(shopPaid.fee, qint64(0));
+    QCOMPARE(shopPaid.courierFee, qint64(300));
+    sell.setDelivery(shopPaid);
+    QCOMPARE(sell.preview().deliveryFee, qint64(0));
+    QCOMPARE(sell.preview().total, qint64(3000));
+    QVERIFY(child<QLabel>(&sell, "deliveryText")->text().contains(T("sell.deliveryFree")));
+    click(&sell, "payRest");
+    m_dialogTexts.clear();
+    click(&sell, "saveSale");
+    QVERIFY(m_dialogTexts.isEmpty());
+    const qint64 freeSale = sell.lastSaleId();
+    QVERIFY(freeSale != accountSale);
+    sale = s.sales.sale(freeSale);
+    QVERIFY(sale.delivery.shopPays);
+    QCOMPARE(sale.deliveryFee, qint64(0));
+    QCOMPARE(sale.outstanding, qint64(0));
+    const qint64 freeDelivery = s.deliveries.deliveryForSale(freeSale);
+    const qint64 owedBefore = s.deliveries.feesOwed(fast);
+    s.deliveries.sendOut(freeDelivery);
+    s.deliveries.markDelivered(freeDelivery);
+    QCOMPARE(s.deliveries.feesOwed(fast), owedBefore + 300);
+    QVERIFY(!ui::receiptImage(s, freeSale, 150).isNull());
+    QVERIFY(test::invariantProblems(env.db).isEmpty());
+}
+
+// FR-S15: the bill after a sale, in both looks.
+void TstScreens::billDialog()
+{
+    test::Env env;
+    env.setUpShop();
+    Services &s = env.services();
+    const Currency home = s.currencies.home();
+    const qint64 kettle = addSellable(env, QStringLiteral("Kettle"), 3000, 5);
+    SellPage sell(s);
+    sell.resize(1100, 640);
+    sell.show();
+    sell.addProduct(kettle);
+    child<QLineEdit>(&sell, "payAmount")->setText(QStringLiteral("50"));
+    click(&sell, "addPayment");
+    m_bills.clear();
+    click(&sell, "saveSale");
+    QCOMPARE(m_bills.size(), 1);
+    const qint64 saleId = m_bills.first();
+    QCOMPARE(saleId, sell.lastSaleId());
+
+    for (int i = 0; i < 2; ++i) {
+        ui::setLook(i == 0 ? ui::Look::Colourful : ui::Look::Plain);
+        BillDialog bill(s, saleId, QStringList{QStringLiteral("Give back 5.00.")}, &sell);
+        bill.show();
+        QCOMPARE(child<QLabel>(&bill, "billTotal")->text(), formatMoney(3000, home));
+        QVERIFY(child<QLabel>(&bill, "billHeading")->text().contains(s.sales.sale(saleId).number));
+        QCOMPARE(child<QLabel>(&bill, "billCustomer")->text(), T("bill.walkIn"));
+        QCOMPARE(child<QLabel>(&bill, "billChange")->text(), formatMoney(2000, home));
+        QCOMPARE(child<QLabel>(&bill, "billOutstanding")->text(), T("bill.paidInFull"));
+        QCOMPARE(child<QLabel>(&bill, "billNote")->text(), QStringLiteral("Give back 5.00."));
+        QLabel *receipt = child<QLabel>(&bill, "billReceipt");
+        QVERIFY(receipt->pixmap() && !receipt->pixmap()->isNull());
+        // "New sale" is the default, so Enter carries on selling (D17).
+        auto *next = child<QPushButton>(&bill, "newSale");
+        QVERIFY(next->isDefault());
+        QCOMPARE(next->property("variant").toString(), QStringLiteral("primary"));
+        // It fits a small window.
+        QVERIFY(bill.width() <= 1200);
+        QVERIFY(bill.height() <= 720);
+        snap(&bill, i == 0 ? "bill" : "bill-plain");
+        if (i == 0) {
+            QTemporaryDir dir;
+            const QString pdf = dir.filePath(QStringLiteral("bill.pdf"));
+            ui::setPdfPathForTests(pdf);
+            click(&bill, "savePdf");
+            ui::setPdfPathForTests(QString());
+            QVERIFY(QFileInfo(pdf).size() > 1000);
+        }
+        QTest::keyClick(next, Qt::Key_Return);
+        QCOMPARE(bill.result(), int(QDialog::Accepted));
+    }
+    ui::setLook(ui::Look::Colourful);
+
+    // Without the test hook, completing a sale opens the bill, and closing it goes back to the product box.
+    setBillHookForTests(nullptr);
+    sell.addProduct(kettle);
+    click(&sell, "payRest");
+    click(&sell, "saveSale");
+    BillDialog *shown = sell.findChild<BillDialog *>(QStringLiteral("billDialog"));
+    setBillHookForTests([this](qint64 id, const QStringList &) { m_bills.append(id); });
+    QVERIFY(shown);
+    QVERIFY(shown->isVisible());
+    QCOMPARE(shown->saleId(), sell.lastSaleId());
+    shown->reject();
+    QVERIFY(!shown->isVisible());
 }
 
 void TstScreens::paymentsInAnyCurrencyScreens()

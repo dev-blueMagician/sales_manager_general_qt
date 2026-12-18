@@ -34,6 +34,7 @@ HEADERS += \
     payablestabs.h \
     printing.h \
     approvaldialog.h \
+    billdialog.h \
     customerspage.h \
     sellpage.h \
     salespage.h \
@@ -74,6 +75,7 @@ SOURCES += \
     payablestabs.cpp \
     printing.cpp \
     approvaldialog.cpp \
+    billdialog.cpp \
     customerspage.cpp \
     sellpage.cpp \
     salespage.cpp \

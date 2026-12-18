@@ -100,12 +100,19 @@ file as GLOSSARY.txt.
 - **Customer payment**: money a customer pays toward what they owe.
 - **Allocation**: which sale or bill a payment paid, and how much of it.
 - **Receipt**: the slip given to the customer, printed or saved as PDF.
+- **Bill**: the window that shows a sale just completed: the total, what was paid, the change, what is owed or
+  collected on delivery, and the receipt, with Print, Save as PDF and New sale.
 
 ## The options
 
-- **Delivery**: a sale taken to the customer by a **courier**. It is waiting, out, delivered, or cancelled or not
-  delivered (the goods come back).
+- **Delivery**: a sale taken to the customer by a **courier**, also for a walk-in customer, whose address is typed.
+  It is waiting, out, delivered, or cancelled or not delivered (the goods come back).
 - **Cash on delivery**: the courier takes the money for the sale at the door.
+- **Delivery on account**: a named customer's delivery whose unpaid part goes on their account, to be paid later, as
+  any sale on account; the courier collects nothing.
+- **Free delivery**: a delivery the shop pays for. The bill has no delivery fee; the shop still pays the courier fee.
+- **Delivery fee**: what the customer pays for a delivery, on the bill. It and the courier fee can be typed in any
+  currency the shop uses, at the day's rate.
 - **Handover**: the courier giving the shop the cash collected, less the fee they keep, into a cash drawer in any
   currency.
 - **Courier fee**: what the shop pays a courier for a delivery. It is owed once the delivery is delivered or not

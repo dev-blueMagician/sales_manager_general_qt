@@ -1,14 +1,14 @@
-/* The colourful style (FR-T3), the standard look: laid over style.qss, which alone is the plain style. Colours are
-   named with @ and filled in from theme.json. Printing uses neither. */
+/* The colourful style (FR-T3), the standard look: navy and gold since 2026-12-17. Laid over style.qss, which alone
+   is the plain style. Colours are named with @ and filled in from theme.json. Sizes stay as in style.qss, so pages
+   fit the same in both styles. Printing uses neither. */
 
 QToolTip {
     color: @onPrimary;
     background: @deepSidebar;
-    border: 1px solid @deepSidebar;
+    border: 1px solid @gold;
 }
 
-/* The sidebar, on a deep shade of the primary colour; each page's icon has a colour of its own
-   (ui::sidebarIconColor). */
+/* The sidebar, deep navy; the page icons (ui::sidebarIconColor) and the chosen page's marker are gold. */
 #sidebarPanel {
     background: @deepSidebar;
 }
@@ -22,30 +22,58 @@ QListWidget#sidebar::item:hover {
 }
 QListWidget#sidebar::item:selected {
     background: @deepSidebarActive;
-    color: @sidebarTextActive;
-    border-left: 3px solid @primaryLight;
+    color: @goldLight;
+    border-left: 3px solid @gold;
+}
+QLabel#sidebarBrand {
+    color: @goldLight;
 }
 QLabel#sidebarVersion {
     color: @deepSidebarText;
 }
 #banner {
     background: @deepSidebar;
+    border-bottom: 2px solid @gold;
 }
 
-/* The header, tinted */
+/* The header, deep navy over a gold line; its buttons' icons are gold (ui::headerIconColor). */
 #header {
-    background: @primaryTint;
-    border-bottom: 1px solid @primaryLight;
+    background: @deepSidebar;
+    border-bottom: 1px solid @gold;
+}
+#header QLabel {
+    color: @deepSidebarText;
 }
 #header QLabel[role="title"] {
-    color: @primaryInk;
+    color: @goldLight;
 }
 QLabel#userChip {
-    background: @surface;
-    color: @primaryPressed;
+    background: @deepSidebarActive;
+    color: @goldLight;
+}
+#header QPushButton[variant="ghost"] {
+    color: @deepSidebarText;
+}
+#header QPushButton[variant="ghost"]:hover {
+    background: @deepSidebarHover;
+    border-color: @deepSidebarHover;
+    color: @sidebarTextActive;
 }
 
-/* Page titles and card headings */
+/* Cards and boxes: white, with rounder corners, in the manner of Material Design. The cards that hold figures also
+   have a soft shadow (ui::addShadow). */
+QGroupBox {
+    border-radius: 10px;
+}
+QFrame[role="card"] {
+    border-radius: 10px;
+}
+QFrame[role="card"][accent="primary"], QFrame[role="card"][accent="info"], QFrame[role="card"][accent="violet"],
+QFrame[role="card"][accent="amber"], QFrame[role="card"][accent="gold"] {
+    border-top: 3px solid @gold;
+}
+
+/* Page titles and card headings, in navy */
 QLabel[role="heading"] {
     color: @primaryInk;
 }
@@ -55,24 +83,86 @@ QFrame[role="card"] QLabel[role="title"], QLabel[role="cardTitle"] {
 QGroupBox::title {
     color: @primaryInk;
 }
+QLabel[role="display"] {
+    color: @primary;
+}
 
-/* The home page's figures, in their cards' colours */
-QFrame[role="card"][accent="primary"] QLabel[role="figure"] { color: @primary; }
-QFrame[role="card"][accent="info"] QLabel[role="figure"] { color: @info; }
-QFrame[role="card"][accent="violet"] QLabel[role="figure"] { color: @violet; }
-QFrame[role="card"][accent="amber"] QLabel[role="figure"] { color: @amber; }
+/* The home page's figures in gold; a warning or a good figure keeps its colour. */
+QFrame[role="card"][accent="primary"] QLabel[role="figure"], QFrame[role="card"][accent="info"] QLabel[role="figure"],
+QFrame[role="card"][accent="violet"] QLabel[role="figure"], QFrame[role="card"][accent="amber"] QLabel[role="figure"],
+QFrame[role="card"][accent="gold"] QLabel[role="figure"] {
+    color: @goldInk;
+}
 QFrame[role="card"][accent="danger"] QLabel[role="figure"] { color: @danger; }
 QFrame[role="card"][accent="success"] QLabel[role="figure"] { color: @success; }
 
-/* Table headings */
+/* Buttons, rounder; the one with the focus and the box being typed in are marked in gold. */
+QPushButton, QToolButton {
+    border-radius: 6px;
+}
+QPushButton:hover, QToolButton:hover {
+    background: @goldTint;
+    border-color: @gold;
+}
+QPushButton:focus {
+    border-color: @gold;
+}
+QPushButton[variant="primary"]:hover {
+    background: @primaryHover;
+    border-color: @gold;
+}
+QPushButton[variant="primary"]:focus {
+    border-color: @gold;
+}
+QPushButton[variant="ghost"]:hover {
+    background: @goldTint;
+    border-color: @goldTint;
+}
+QPushButton[variant="danger"]:hover {
+    background: @dangerTint;
+    border-color: @danger;
+}
+QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QDateEdit, QSpinBox, QDoubleSpinBox {
+    border-radius: 6px;
+}
+QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QComboBox:focus, QDateEdit:focus, QSpinBox:focus {
+    border-color: @gold;
+}
+QLineEdit[state="error"], QComboBox[state="error"], QDateEdit[state="error"], QPlainTextEdit[state="error"] {
+    border-color: @danger;
+}
+
+/* Table headings, in navy on a pale tint */
 QHeaderView::section {
     background: @primaryTint;
     color: @primaryInk;
     border-bottom: 1px solid @primaryLight;
     border-right: 1px solid @surface;
 }
+QTableView, QTreeView, QListView, QTableWidget {
+    border-radius: 8px;
+}
 
-/* Tabs */
+/* Tabs: the chosen one marked in gold */
 QTabBar::tab:selected {
     color: @primaryInk;
+    border-bottom: 2px solid @gold;
+}
+QTabBar::tab:hover {
+    color: @primaryInk;
+}
+
+/* The bill after a sale (FR-S15): a navy heading with a gold tick */
+QFrame[role="billHead"] {
+    background: @deepSidebar;
+    border-radius: 10px;
+}
+QFrame[role="billHead"] QLabel[role="heading"] {
+    color: @goldLight;
+}
+QFrame[role="billHead"] QLabel[role="hint"] {
+    color: @deepSidebarText;
+}
+QScrollArea[role="receiptPaper"] {
+    border-radius: 10px;
 }

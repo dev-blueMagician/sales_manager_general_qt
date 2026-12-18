@@ -1422,6 +1422,23 @@ CREATE INDEX customer_allocations_payback ON customer_allocations(payback_id)
 ALTER TABLE users ADD COLUMN look TEXT NOT NULL DEFAULT 'colourful' CHECK (look IN ('colourful', 'plain'))
 )SQL";
 
+// 9. The changes of 2026-12-17 (build step 11): what a delivery sale leaves unpaid goes on the customer's account
+// instead of to the courier (FR-D6); a free delivery, paid by the shop; and the fees as typed, in any currency
+// (FR-D7). Deliveries saved before are the customer's, collected on delivery, in the home currency (D19).
+const char *const kMigration9 = R"SQL(
+ALTER TABLE deliveries ADD COLUMN on_account INTEGER NOT NULL DEFAULT 0 CHECK (on_account IN (0, 1))
+;
+ALTER TABLE deliveries ADD COLUMN shop_pays INTEGER NOT NULL DEFAULT 0 CHECK (shop_pays IN (0, 1))
+;
+ALTER TABLE deliveries ADD COLUMN fee_currency TEXT REFERENCES currencies(code)
+;
+ALTER TABLE deliveries ADD COLUMN fee_amount INTEGER CHECK (fee_amount IS NULL OR fee_amount >= 0)
+;
+ALTER TABLE deliveries ADD COLUMN courier_fee_currency TEXT REFERENCES currencies(code)
+;
+ALTER TABLE deliveries ADD COLUMN courier_fee_amount INTEGER CHECK (courier_fee_amount IS NULL OR courier_fee_amount >= 0)
+)SQL";
+
 // A CHECK that a table's stored definition changes after a migration's script: the old text, which must appear once,
 // and the new. Every row already meets the new one, so SQLite's procedure for such changes applies: the definition
 // is changed in place and the schema version moved on (https://sqlite.org/lang_altertable.html, "otheralter").
@@ -1477,6 +1494,7 @@ const Migration kMigrations[] = {
     {kMigration6, nullptr},
     {kMigration7, kMigration7Checks},
     {kMigration8, nullptr},
+    {kMigration9, nullptr},
 };
 
 const int kMigrationCount = int(sizeof(kMigrations) / sizeof(kMigrations[0]));

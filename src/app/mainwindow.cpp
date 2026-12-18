@@ -44,7 +44,9 @@ QPushButton *headerButton(const QString &text, const QString &name, const QStrin
 {
     auto *b = new QPushButton(text, parent);
     b->setObjectName(name);
-    b->setIcon(ui::themeIcon(icon, QStringLiteral("muted")));
+    // The icon's colour follows the look (MainWindow::showLook): gold on the colourful style's navy header.
+    b->setProperty("headerIcon", icon);
+    b->setIcon(ui::themeIcon(icon, ui::headerIconColor()));
     b->setFocusPolicy(Qt::NoFocus);
     ui::setStyleProperty(b, "variant", QStringLiteral("ghost"));
     return b;
@@ -571,6 +573,11 @@ void MainWindow::showLook()
     for (int i = 0; i < m_order.size() && i < m_sidebar->count(); ++i) {
         const QString icon = QString::fromLatin1(pageInfo(m_order.at(i)).icon);
         m_sidebar->item(i)->setIcon(ui::themeIcon(icon, ui::sidebarIconColor(icon)));
+    }
+    for (QPushButton *b : findChildren<QPushButton *>()) {
+        const QString icon = b->property("headerIcon").toString();
+        if (!icon.isEmpty())
+            b->setIcon(ui::themeIcon(icon, ui::headerIconColor()));
     }
     const bool colourful = ui::currentLook() == ui::Look::Colourful;
     m_lookButton->setText(colourful ? T("header.plainStyle") : T("header.colourfulStyle"));

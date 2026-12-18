@@ -101,6 +101,13 @@ const Check kChecks[] = {
     {SM_TEXT_KEY("dataChecks.courierPaymentMoney"),
      "SELECT count(*) FROM courier_payments p WHERE coalesce((SELECT amount FROM account_entries e WHERE "
      "e.id = p.entry_id), 0) <> -p.account_amount"},
+    // Build step 11: a delivery on account is a named customer's and collects nothing (FR-D6); a free delivery puts
+    // no fee on the bill (FR-D7).
+    {SM_TEXT_KEY("dataChecks.deliveryOnAccount"),
+     "SELECT count(*) FROM deliveries d JOIN sales s ON s.id = d.sale_id WHERE d.on_account = 1 AND "
+     "(d.collected <> 0 OR s.customer_id IS NULL)"},
+    {SM_TEXT_KEY("dataChecks.deliveryShopPays"),
+     "SELECT count(*) FROM deliveries d JOIN sales s ON s.id = d.sale_id WHERE d.shop_pays = 1 AND s.delivery_fee <> 0"},
 };
 
 } // namespace

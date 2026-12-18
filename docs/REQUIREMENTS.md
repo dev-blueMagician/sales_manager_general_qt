@@ -11,6 +11,13 @@ the customer's account shows one balance either way (FR-K5, FR-K8); the colourfu
 user can choose the plain one (FR-T3). The reference's listing of each size and colour on e-shops doesn't apply,
 because products here are single items (Q2).
 
+**Changed at the user's request on 2026-12-17** (section 19, "Changes of 2026-12-17"): a delivery no longer needs a
+named customer, which fixes the error at Complete for a walk-in's delivery (FR-D2); what a delivery sale leaves unpaid
+is collected by the courier or put on the customer's account, chosen for each sale (FR-D6); the delivery is paid by
+the customer or by the shop, and its fees can be typed in any currency (FR-D7); a bill dialog in the manner of
+Material Design follows every sale, as the sales reference's receipt dialog does (FR-S15); and the standard look is a
+navy and gold one (FR-T3).
+
 Items are required unless marked *(Should)*, which are built last within their step if time is short, or *(Could)*,
 which wait until after the first release unless there is time. Items marked **(Q1)** to **(Q4)** were settled by
 those questions in section 19.
@@ -223,6 +230,11 @@ These follow the Restaurant Manager's version 2.
   menu is on a deep shade of the primary colour, with each page's icon in a colour of its own; the header, page
   titles, card headings and table headings are tinted with the primary colour; and the home page's figures are in
   their cards' colours.
+  - *Changed on 2026-12-17:* the colourful style is now **navy and gold**, for a refined, premium look. The primary
+    colour is a deep navy and the accent a soft gold. The left-hand menu and the header are deep navy, the menu's
+    icons and the chosen page's marker gold; the chosen tab, the box being typed in and the home page's figures are
+    marked in gold. Cards and dialogs are white with rounded corners, and the cards that hold figures have a soft
+    shadow, in the manner of Material Design. The plain style keeps its plain surfaces, with the navy primary colour.
   - Each user can choose the **plain style** instead, the look before this change, in the header beside Password. The
     choice is kept with their account and applies as soon as it is made; the sign-in screen and first run use the
     colourful style.
@@ -539,7 +551,7 @@ The clerk's main screen, built for speed with the keyboard and a barcode scanner
   - Admins can change a line's price; clerks need approval to.
 - **FR-S3** **Customer**: walk-in by default, or found by phone or name, or added new.
 - **FR-S4** **Payment**: a split payment in any currency (FR-C8). What isn't paid is owed by the customer (FR-K3), so a
-  sale with anything unpaid needs a named customer.
+  sale with anything unpaid needs a named customer, unless a courier collects it on delivery (FR-D4, FR-D6).
 - **FR-S5** **Saving**, in one transaction: the sale; its lines, each with its cost at that moment; the stock
   movements; the payments and their account entries; what the customer owes; and the audit entry. Each sale has a
   number such as `S-2026-000123`. A sale is dated today; an admin can date it earlier (never in the future).
@@ -549,6 +561,11 @@ The clerk's main screen, built for speed with the keyboard and a barcode scanner
   for finding it again at a return. It prints after saving (a setting) or on request, can be printed again from the
   sales list, and can be saved as PDF.
 - **FR-S7** *(Could)* **Hold** a sale to serve someone else, and go back to it.
+- **FR-S15** **The bill after a sale** (added on 2026-12-17, as the sales reference's receipt dialog). When a sale is
+  saved, a dialog in the manner of Material Design shows it: a heading with a tick and the sale's number, the
+  customer, the total in large type, what was paid, the change to give in each currency, what goes on the customer's
+  account or is collected on delivery, and the receipt as it prints. Its buttons print the receipt, save it as PDF,
+  and start the next sale, which is the default, so Enter or Esc carries on selling.
 - **FR-S8** **Saved sales aren't edited.** A mistake is voided, on the same day, by an admin or with approval, or put
   right with a return.
   - A void puts the goods back exactly, gives every payment back to the account it came from, and cancels what the
@@ -593,6 +610,10 @@ to one PC and to products without variants.
 - **FR-D2** A **delivery sale** adds the address and phone (from the customer, editable), the courier, the delivery fee
   charged to the customer (a line of its own, not goods), what the shop pays the courier, and a note. Stock leaves
   when the sale is saved.
+  - *Changed on 2026-12-17:* a delivery doesn't need a named customer. For a walk-in, the address (and the phone, if
+    there is one) is typed in the delivery itself, as in the sales reference, and whatever isn't paid at the counter
+    is collected by the courier. Until then a walk-in's delivery was refused at Complete, after the sale screen had
+    already added a payment line for the whole amount.
 - **FR-D3** **Status**: waiting, then with the courier, then delivered, or failed. A delivery that ends before any
   courier took it is cancelled. A failed or cancelled delivery brings the goods back and refunds or cancels what was
   paid, in one step. A delivery can go back from with the courier to waiting; a finished one can't change. The
@@ -612,6 +633,16 @@ to one PC and to products without variants.
   - What is still to pay is shown on the couriers' page and in the courier statement, and is owed by the shop in the
     assets report (R21).
   - Report R7 covers couriers.
+- **FR-D6** **A delivery on credit** (added on 2026-12-17). For a named customer, the clerk chooses for each delivery
+  what happens to whatever isn't paid at the counter: the courier collects it (FR-D4), or it goes on the customer's
+  account like any sale on credit, with their payment terms and within their credit limit (FR-K3). Nothing is
+  collected when an on-account delivery is delivered; a failed one gives back what was paid and cancels what was
+  owed, as before. A walk-in's delivery is always collected by the courier.
+- **FR-D7** **Who pays the delivery, in any currency** (added on 2026-12-17). The delivery is paid by the customer,
+  with the delivery fee on their bill, or by the shop, as a free delivery: nothing is added to the bill, and the
+  courier's fee is the shop's cost (FR-D5). The delivery fee and the courier's fee can each be typed in any active
+  currency, and are worked out in the home currency at the sale's day's rate (FR-C4), in which the sale, the courier
+  fees owed and the reports keep them. The receipt and the deliveries list show the fee as it was typed.
 
 ### 10.2 Consignment in
 
@@ -950,6 +981,11 @@ sales_manager_general_qt/
   the account's currency (account_amount, rate) beside what they settle in the home currency; deliveries.fee_owed
   (the fee is owed to the courier) and handovers.fee_settles (the fee kept from the cash settles fees owed), both 0
   for what was settled before (D15); users.look ('colourful' or 'plain')
+
+  changed on 2026-12-17: deliveries.on_account (what the sale leaves unpaid goes on the customer's account, not
+  collected on delivery), deliveries.shop_pays (a free delivery: the shop bears the courier's fee), and the fees as
+  typed: deliveries.fee_currency and fee_amount for the delivery fee, courier_fee_currency and courier_fee_amount
+  for the courier's (NULL when typed in the home currency)
 ```
 
 - **Money rows carry their own currency, rate and home amount**, so changing a rate never changes the past.
@@ -1044,6 +1080,13 @@ Each step ends with its tests passing and no build warnings.
     an account in another currency and reversed, a handover into a foreign cash drawer and a consignor payout from a
     foreign account, with every balance agreeing with the ledgers; every list sorts by each of its columns, either
     way, including the capped lists through the database; and every page opens in both styles at 1200 x 720.
+11. **Changes of 2026-12-17** (section 19), in one migration: deliveries for walk-ins (FR-D2), deliveries on credit
+    (FR-D6), deliveries paid by the shop and fees in any currency (FR-D7), the bill dialog after a sale (FR-S15), and
+    the navy and gold look (FR-T3); the ledger checks, the docs and the screenshots brought up to date. Done when the
+    tests reproduce, through the sale screen, a walk-in's delivery collected by the courier and handed over, a
+    named customer's delivery put on their account and paid later, a free delivery whose courier fee the shop pays,
+    and fees typed in another currency, with every balance agreeing with the ledgers; and every page opens in both
+    styles at 1200 x 720.
 
 ## 18. Not in the first version
 
@@ -1090,6 +1133,21 @@ too, since this app takes its sales features from it. How each one lands here:
   couriers and what is owed to consignors, e-shops and couriers in the reports (R18, R21).
 - **The colourful style**: in, as FR-T3, with each user's choice of the plain style. This changes D5.
 
+### Changes of 2026-12-17
+
+The user reported an error at Complete when a sale was delivered with a delivery fee, and asked for deliveries on
+credit, deliveries paid by the customer or the shop in the home or a foreign currency, a bill dialog after a sale
+that looks like Material UI, as in the web app, and a luxurious, smart, good-looking look. Their answers:
+
+- **Q5 What did the error say?** "Choose the customer to deliver to.": the sale was a walk-in's. Fixed by FR-D2's
+  change: a walk-in's delivery takes its address in the delivery and is collected by the courier.
+- **Q6 How does a customer buy on credit with a delivery?** Chosen for each sale: the courier collects what is
+  unpaid, or it goes on the customer's account (FR-D6).
+- **Q7 Who pays the delivery?** The customer (the fee on the bill) or the shop (a free delivery), with both fees
+  typed in any currency at the day's rate (FR-D7).
+- **Q8 Which look?** Navy and gold, replacing the teal colourful style; the plain style stays each user's
+  alternative (FR-T3). The bill dialog follows Material Design (FR-S15).
+
 ### Defaults
 
 These follow the references or common practice, and can be changed:
@@ -1124,3 +1182,10 @@ These follow the references or common practice, and can be changed:
   over or the courier is paid.
 - **D16** As in the sales reference, clerks may pay back store credit and pay couriers, from or into a cash drawer;
   only admins void or reverse those payments.
+- **D17** The bill dialog (FR-S15) follows every sale and exchange, also when the receipt prints by itself after a
+  sale (FR-S6). It doesn't block the screen behind it for long: Enter or Esc closes it and the next sale starts.
+- **D18** A delivery paid by the shop has no delivery fee on the bill; switching to "paid by the shop" clears the fee
+  typed. A delivery fee or courier fee typed in another currency uses the rate of the sale's date, and needs one
+  (FR-C4); a courier fee changed later on the deliveries list is typed in the home currency.
+- **D19** Deliveries saved before build step 11 are paid by the customer and collected on delivery, with their fees
+  in the home currency, as they were.

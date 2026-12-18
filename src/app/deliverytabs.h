@@ -13,6 +13,7 @@ class QDateEdit;
 class QLabel;
 class QLineEdit;
 class QPushButton;
+class QRadioButton;
 class QTableWidget;
 
 namespace sm {
@@ -192,27 +193,44 @@ private:
 
 // The Sell page's delivery (FR-D2): the courier, the address and phone (the customer's unless changed), the fee the
 // customer pays, what the shop pays the courier, and a note.
+// The sale screen's delivery (FR-D2, FR-D6, FR-D7): where to, by which courier, who pays it and in which currency,
+// and whether what isn't paid at the counter is collected by the courier or goes on the customer's account.
 class DeliveryDialog : public QDialog
 {
     Q_OBJECT
 
 public:
+    // customerId 0 for a walk-in, whose address is typed and whose delivery is always collected.
     DeliveryDialog(Services &services, const DeliveryInput &delivery, qint64 customerId, QWidget *parent = nullptr);
     DeliveryInput delivery() const { return m_result; }
 
 private slots:
     void courierChanged();
+    void payerChanged();
+    void showInHome();
     void accept() override;
     void removeDelivery();
 
 private:
+    QComboBox *currencyBox(const QString &objectName, const QString &current, ui::NumberEdit *edit);
+    QString inHomeText(ui::NumberEdit *edit, QComboBox *currency) const;
+
     Services &m_services;
     DeliveryInput m_result;
     QComboBox *m_courier;
     QLineEdit *m_address;
     QLineEdit *m_phone;
+    QRadioButton *m_customerPays;
+    QRadioButton *m_shopPays;
+    QWidget *m_feeRow;
     ui::NumberEdit *m_fee;
+    QComboBox *m_feeCurrency;
+    QLabel *m_feeInHome;
     ui::NumberEdit *m_courierFee;
+    QComboBox *m_courierFeeCurrency;
+    QLabel *m_courierFeeInHome;
+    QRadioButton *m_onDelivery;
+    QRadioButton *m_onAccount;
     QLineEdit *m_note;
     ui::MessageLine *m_message;
 };

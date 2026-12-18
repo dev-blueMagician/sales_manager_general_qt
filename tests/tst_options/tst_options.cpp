@@ -282,6 +282,11 @@ private slots:
     void handoverIntoAnyDrawer();
     void payingConsignorsInAnyCurrency();
     void upgradeLeavesOldFeesSettled();
+    // Build step 11 (FR-D2, FR-D6, FR-D7, D18, D19).
+    void walkInDeliveries();
+    void deliveriesOnAccount();
+    void shopPaysAndFeesInAnyCurrency();
+    void upgradeKeepsOldDeliveries();
 };
 
 void TstOptions::schemaChecksChanged()
@@ -340,9 +345,10 @@ void TstOptions::cashOnDelivery()
     const qint64 nowhere = addCustomer(env, QStringLiteral("Ben"));
     const qint64 kettle = addProduct(env, QStringLiteral("Kettle"), 3000, 5, 1000);
 
-    // A delivery goes to a customer, at their address unless another is typed.
+    // A delivery goes to the customer's address unless another is typed; a walk-in's address is typed (FR-D2, since
+    // build step 11).
     SaleInput noCustomer = deliverySale(0, {line(kettle, 1)}, fast, 500);
-    QCOMPARE(errorField([&] { s.sales.preview(noCustomer); }), QStringLiteral("customer"));
+    QCOMPARE(errorField([&] { s.sales.preview(noCustomer); }), QStringLiteral("deliveryAddress"));
     QCOMPARE(errorField([&] { s.sales.preview(deliverySale(nowhere, {line(kettle, 1)}, fast, 500)); }),
              QStringLiteral("deliveryAddress"));
 
@@ -1322,6 +1328,247 @@ void TstOptions::upgradeLeavesOldFeesSettled()
     QCOMPARE(db.scalarInt(QStringLiteral("SELECT sum(courier_fee) FROM deliveries WHERE fee_owed = 1 AND status IN "
                                          "('delivered', 'failed')")),
              qint64(300));
+}
+
+void TstOptions::walkInDeliveries()
+{
+    test::Env env;
+    env.setUpShop();
+    Services &s = env.services();
+    const qint64 fast = addCourier(env, QStringLiteral("Fast Bikes"), 300);
+    const qint64 kettle = addProduct(env, QStringLiteral("Kettle"), 3000, 5, 1000);
+
+    // A walk-in's delivery (FR-D2): the address is typed, and nothing can go on an account (FR-D6).
+    SaleInput in = deliverySale(0, {line(kettle, 1)}, fast, 500);
+    in.delivery.address = QStringLiteral("5 Low Road");
+    SaleInput onAccount = in;
+    onAccount.delivery.onAccount = true;
+    QCOMPARE(errorField([&] { s.sales.preview(onAccount); }), QStringLiteral("customer"));
+    // Taken away, a walk-in still pays in full (FR-S4).
+    SaleInput takenAway = in;
+    takenAway.delivery = DeliveryInput();
+    QCOMPARE(errorField([&] { s.sales.post(takenAway); }), QStringLiteral("customer"));
+
+    // Nothing is paid at the counter: the courier collects it all and hands it over, less their fee.
+    const qint64 saleId = s.sales.post(in);
+    const Sale sale = s.sales.sale(saleId);
+    QCOMPARE(sale.customerId, qint64(0));
+    QCOMPARE(sale.total, qint64(3500));
+    QCOMPARE(sale.outstanding, qint64(3500));
+    QVERIFY(!sale.dueDate.isValid());
+    QCOMPARE(sale.delivery.address, QStringLiteral("5 Low Road"));
+    QVERIFY(!sale.delivery.onAccount);
+    QVERIFY(!sale.delivery.shopPays);
+    const qint64 id = s.deliveries.deliveryForSale(saleId);
+    QCOMPARE(s.deliveries.delivery(id).toCollect, qint64(3500));
+    QVERIFY(s.deliveries.delivery(id).customerName.isEmpty());
+    s.deliveries.sendOut(id);
+    s.deliveries.markDelivered(id);
+    QCOMPARE(s.deliveries.delivery(id).collected, qint64(3500));
+    QCOMPARE(s.sales.sale(saleId).outstanding, qint64(0));
+    const qint64 before = drawer(env);
+    HandoverInput h;
+    h.courierId = fast;
+    s.deliveries.handOver(h);
+    QCOMPARE(drawer(env), before + 3200);
+    checkInvariants(env);
+
+    // Part paid, then the delivery fails: the goods come back, what was still owed is cancelled and what was paid
+    // is refunded; a walk-in has no account to keep it on.
+    SaleInput part = in;
+    part.payments << cash(env, 1000);
+    const qint64 partId = s.sales.post(part);
+    QCOMPARE(s.sales.sale(partId).outstanding, qint64(2500));
+    const qint64 partDelivery = s.deliveries.deliveryForSale(partId);
+    QCOMPARE(s.deliveries.delivery(partDelivery).toCollect, qint64(2500));
+    s.deliveries.sendOut(partDelivery);
+    QCOMPARE(errorField([&] { s.deliveries.fail(partDelivery, endWith(QStringLiteral("Nobody home"), true)); }),
+             QStringLiteral("customer"));
+    const qint64 drawerBefore = drawer(env);
+    const qint64 stockBefore = shopStock(env, kettle);
+    const CustomerReturn r =
+        s.returns.customerReturn(s.deliveries.fail(partDelivery, endWith(QStringLiteral("Nobody home"))));
+    QCOMPARE(r.value, qint64(3500));
+    QCOMPARE(r.reducesOwed, qint64(2500));
+    QCOMPARE(r.refunded, qint64(1000));
+    QCOMPARE(s.deliveries.delivery(partDelivery).status, DeliveryStatus::Failed);
+    QCOMPARE(shopStock(env, kettle), stockBefore + kOne);
+    QCOMPARE(drawer(env), drawerBefore - 1000);
+    QCOMPARE(s.sales.sale(partId).outstanding, qint64(0));
+    checkInvariants(env);
+}
+
+void TstOptions::deliveriesOnAccount()
+{
+    test::Env env;
+    env.setUpShop();
+    Services &s = env.services();
+    const qint64 fast = addCourier(env, QStringLiteral("Fast Bikes"), 300);
+    const qint64 ann = addCustomer(env, QStringLiteral("Ann"), QStringLiteral("1 High St"));
+    const qint64 kettle = addProduct(env, QStringLiteral("Kettle"), 3000, 5, 1000);
+
+    // FR-D6: what isn't paid goes on Ann's account, due by her terms; the courier collects nothing.
+    SaleInput in = deliverySale(ann, {line(kettle, 1)}, fast, 500);
+    in.delivery.onAccount = true;
+    in.payments << cash(env, 1000);
+    const qint64 saleId = s.sales.post(in);
+    Sale sale = s.sales.sale(saleId);
+    QVERIFY(sale.delivery.onAccount);
+    QCOMPARE(sale.outstanding, qint64(2500));
+    QCOMPARE(sale.dueDate, sale.date.addDays(s.customers.paymentTerms(s.customers.customer(ann))));
+    QCOMPARE(s.receivables.balance(ann).owed, qint64(2500));
+    const qint64 id = s.deliveries.deliveryForSale(saleId);
+    Delivery d = s.deliveries.delivery(id);
+    QVERIFY(d.onAccount);
+    QCOMPARE(d.toCollect, qint64(0));
+    s.deliveries.sendOut(id);
+    s.deliveries.markDelivered(id);
+    d = s.deliveries.delivery(id);
+    QCOMPARE(d.status, DeliveryStatus::Delivered);
+    QCOMPARE(d.collected, qint64(0));
+    // The courier holds no cash for it, but is owed their fee (FR-D5).
+    QVERIFY(s.deliveries.cashHeld().isEmpty());
+    QCOMPARE(s.deliveries.feesOwed(fast), qint64(300));
+    QCOMPARE(s.sales.sale(saleId).outstanding, qint64(2500));
+    QCOMPARE(s.receivables.balance(ann).owed, qint64(2500));
+
+    // She pays it later, like any sale on her account.
+    CustomerPaymentInput pay;
+    pay.customerId = ann;
+    pay.methodId = cashMethod(env);
+    pay.amount = 2500;
+    s.customerPayments.pay(pay);
+    QCOMPARE(s.sales.sale(saleId).outstanding, qint64(0));
+    QCOMPARE(s.receivables.balance(ann).owed, qint64(0));
+    checkInvariants(env);
+
+    // Her credit limit applies to it, as to any sale on account; to what the courier collects, it doesn't.
+    Customer limited = s.customers.customer(ann);
+    limited.creditLimit = 1000;
+    s.customers.save(limited);
+    SaleInput over = deliverySale(ann, {line(kettle, 1)}, fast, 500);
+    over.delivery.onAccount = true;
+    QVERIFY(s.sales.preview(over).overCreditLimit);
+    QCOMPARE(errorField([&] { s.sales.post(over); }), QStringLiteral("customer"));
+    over.delivery.onAccount = false;
+    QVERIFY(!s.sales.preview(over).overCreditLimit);
+    QCOMPARE(s.sales.preview(over).dueDate, env.clock.today());
+
+    // On account and cancelled before it goes: what she owed is cancelled.
+    SaleInput cancelled = deliverySale(ann, {line(kettle, 1)}, fast, 500);
+    cancelled.delivery.onAccount = true;
+    cancelled.overLimitConfirmed = true;
+    const qint64 cancelledId = s.sales.post(cancelled);
+    QCOMPARE(s.receivables.balance(ann).owed, qint64(3500));
+    s.deliveries.cancel(s.deliveries.deliveryForSale(cancelledId), endWith(QStringLiteral("Changed mind")));
+    QCOMPARE(s.sales.sale(cancelledId).outstanding, qint64(0));
+    QCOMPARE(s.receivables.balance(ann).owed, qint64(0));
+    checkInvariants(env);
+}
+
+void TstOptions::shopPaysAndFeesInAnyCurrency()
+{
+    test::Env env;
+    env.setUpShop();
+    addTestCurrency(env);
+    Services &s = env.services();
+    const qint64 fast = addCourier(env, QStringLiteral("Fast Bikes"), 300);
+    const qint64 ann = addCustomer(env, QStringLiteral("Ann"), QStringLiteral("1 High St"));
+    const qint64 kettle = addProduct(env, QStringLiteral("Kettle"), 3000, 5, 1000);
+
+    // FR-D7: the shop pays a free delivery; the bill has no delivery fee, and the courier is still owed theirs.
+    SaleInput shopPaid = deliverySale(ann, {line(kettle, 1)}, fast, 500);
+    shopPaid.delivery.shopPays = true;
+    QCOMPARE(errorField([&] { s.sales.preview(shopPaid); }), QStringLiteral("deliveryFee"));
+    shopPaid.delivery.fee = 0;
+    shopPaid.payments << cash(env, 3000);
+    const qint64 freeId = s.sales.post(shopPaid);
+    Sale sale = s.sales.sale(freeId);
+    QVERIFY(sale.delivery.shopPays);
+    QCOMPARE(sale.deliveryFee, qint64(0));
+    QCOMPARE(sale.total, qint64(3000));
+    QCOMPARE(sale.delivery.courierFee, qint64(300));
+    const qint64 freeDelivery = s.deliveries.deliveryForSale(freeId);
+    QVERIFY(s.deliveries.delivery(freeDelivery).shopPays);
+    s.deliveries.sendOut(freeDelivery);
+    s.deliveries.markDelivered(freeDelivery);
+    QCOMPARE(s.deliveries.feesOwed(fast), qint64(300));
+    // It is saved as paid by the shop, which the ledger rules check (datachecks.cpp).
+    QCOMPARE(env.db.scalarInt(QStringLiteral("SELECT count(*) FROM deliveries WHERE shop_pays = 1")), qint64(1));
+    checkInvariants(env);
+
+    // Both fees typed in another currency, at the sale date's rate; the typed amounts are kept.
+    SaleInput foreign = deliverySale(ann, {line(kettle, 1)}, fast, 20);
+    foreign.delivery.feeCurrency = QStringLiteral("XTS");
+    foreign.delivery.courierFee = 10;
+    foreign.delivery.courierFeeCurrency = QStringLiteral("XTS");
+    const qint64 fee = toHome(20, 0, rate("0.33"), s.currencies.home().decimals);
+    const qint64 courierFee = toHome(10, 0, rate("0.33"), s.currencies.home().decimals);
+    const Sale preview = s.sales.preview(foreign);
+    QCOMPARE(preview.deliveryFee, fee);
+    QCOMPARE(preview.total, 3000 + fee);
+    QCOMPARE(preview.delivery.courierFee, courierFee);
+    const qint64 foreignId = s.sales.post(foreign);
+    sale = s.sales.sale(foreignId);
+    QCOMPARE(sale.deliveryFee, fee);
+    QCOMPARE(sale.delivery.feeCurrency, QStringLiteral("XTS"));
+    QCOMPARE(sale.delivery.feeAmount, qint64(20));
+    QCOMPARE(sale.delivery.courierFee, courierFee);
+    QCOMPARE(sale.delivery.courierFeeCurrency, QStringLiteral("XTS"));
+    QCOMPARE(sale.delivery.courierFeeAmount, qint64(10));
+    const Delivery d = s.deliveries.delivery(s.deliveries.deliveryForSale(foreignId));
+    QCOMPARE(d.deliveryFee, fee);
+    QCOMPARE(d.feeCurrency, QStringLiteral("XTS"));
+    QCOMPARE(d.feeAmount, qint64(20));
+    QCOMPARE(d.courierFee, courierFee);
+    // A home-currency fee keeps no typed currency (D18), and neither does a courier fee changed later.
+    const Sale home = s.sales.sale(s.sales.post(deliverySale(ann, {line(kettle, 1)}, fast, 500)));
+    QVERIFY(home.delivery.feeCurrency.isEmpty());
+    QVERIFY(home.delivery.courierFeeCurrency.isEmpty());
+    DeliveryChange change;
+    change.courierId = fast;
+    change.address = d.address;
+    change.courierFee = 250;
+    s.deliveries.change(d.id, change);
+    QCOMPARE(s.deliveries.delivery(d.id).courierFee, qint64(250));
+    QVERIFY(s.deliveries.delivery(d.id).courierFeeCurrency.isEmpty());
+
+    // An inactive currency, or one with no rate that day, is refused.
+    SaleInput noSuch = deliverySale(ann, {line(kettle, 1)}, fast, 20);
+    noSuch.delivery.feeCurrency = QStringLiteral("XBA");
+    QCOMPARE(errorField([&] { s.sales.preview(noSuch); }), QStringLiteral("deliveryFee"));
+    SaleInput noRate = foreign;
+    noRate.date = env.clock.today().addDays(-30);
+    QVERIFY(errorField([&] { s.sales.preview(noRate); }) != kNone);
+    checkInvariants(env);
+}
+
+void TstOptions::upgradeKeepsOldDeliveries()
+{
+    // D19: deliveries saved before build step 11 are paid by the customer and collected on delivery, with their
+    // fees in the home currency.
+    QTemporaryDir dir;
+    Database db;
+    db.open(dir.filePath(QStringLiteral("old.db")));
+    migrate(db, 8);
+    QCOMPARE(schemaVersion(db), 8);
+    const QString at = QStringLiteral("2026-12-01T10:00:00.000Z");
+    db.exec(QStringLiteral("PRAGMA foreign_keys = OFF"));
+    db.exec(QStringLiteral("INSERT INTO couriers (id, name, default_fee, created_at) VALUES (1, 'Fast Bikes', 300, ?)"),
+            {at});
+    db.exec(QStringLiteral("INSERT INTO sales (id, number, sale_date, goods_total, delivery_fee, total, created_at) "
+                           "VALUES (1, 'S-1', '2026-12-01', 1000, 200, 1200, ?)"),
+            {at});
+    db.exec(QStringLiteral("INSERT INTO deliveries (id, sale_id, address, courier_id, courier_fee, status, collected, "
+                           "created_at) VALUES (1, 1, '1 High St', 1, 300, 'waiting', 0, ?)"),
+            {at});
+    db.exec(QStringLiteral("PRAGMA foreign_keys = ON"));
+    migrate(db);
+    QCOMPARE(schemaVersion(db), latestSchemaVersion());
+    QCOMPARE(db.scalarInt(QStringLiteral("SELECT on_account + shop_pays FROM deliveries WHERE id = 1")), qint64(0));
+    QCOMPARE(db.scalarInt(QStringLiteral("SELECT count(*) FROM deliveries WHERE fee_currency IS NULL AND fee_amount "
+                                         "IS NULL AND courier_fee_currency IS NULL AND courier_fee_amount IS NULL")),
+             qint64(1));
 }
 
 QTEST_GUILESS_MAIN(TstOptions)

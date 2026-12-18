@@ -90,9 +90,21 @@ QFrame[role="card"][accent="violet"] { border-top: 3px solid @violet; }
 QFrame[role="card"][accent="amber"] { border-top: 3px solid @amber; }
 QFrame[role="card"][accent="danger"] { border-top: 3px solid @danger; }
 QFrame[role="card"][accent="success"] { border-top: 3px solid @success; }
+QFrame[role="card"][accent="gold"] { border-top: 3px solid @primary; }
+
+/* The bill after a sale (FR-S15) */
+QFrame[role="billHead"] {
+    background: @successTint;
+    border-radius: 8px;
+}
+QScrollArea[role="receiptPaper"] {
+    background: @altRow;
+    border: 1px solid @border;
+    border-radius: 6px;
+}
 
 /* Labels */
-QLabel[role="heading"], QLabel[role="title"], QLabel[role="figure"] {
+QLabel[role="heading"], QLabel[role="title"], QLabel[role="figure"], QLabel[role="display"] {
     color: @heading;
 }
 QLabel[role="hint"] {

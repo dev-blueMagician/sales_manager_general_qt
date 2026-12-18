@@ -35,6 +35,22 @@ bool underOneUnit(qint64 homeAmount, int decimals, qint64 rate, int homeDecimals
     return left < right;
 }
 
+// FR-D7: a delivery's fee typed in another currency is worked out in the home currency at the date's rate. What was
+// typed is kept for the receipt; nothing is kept when it was typed in the home currency.
+qint64 feeInHome(const CurrencyService &currencies, qint64 amount, const QString &code, const QDate &date,
+                 QString *typedCurrency, qint64 *typedAmount)
+{
+    const Currency home = currencies.home();
+    if (code.isEmpty() || code == home.code)
+        return amount;
+    if (!currencies.isActive(code))
+        throw Error(T("sales.deliveryCurrencyInactive").arg(code), QStringLiteral("deliveryFee"));
+    const Currency c = currencies.currency(code);
+    *typedCurrency = c.code;
+    *typedAmount = amount;
+    return toHome(amount, c.decimals, currencies.rateFor(c.code, date), home.decimals);
+}
+
 const char *const kSaleColumns =
     "SELECT s.id, s.number, s.sale_date, coalesce(s.customer_id, 0), coalesce(c.name, ''), coalesce(c.phone, ''), "
     "s.goods_total, s.line_discounts, s.sale_discount, s.total, s.credit_used, s.exchange_credit, s.paid, s.rounding, "
@@ -183,10 +199,9 @@ Sale SaleService::preview(const SaleInput &input) const
         s.eshopName = eshop.name;
         s.eshopOrder = input.eshopOrder.trimmed();
     }
-    // A delivery (FR-D2): to a customer, at their address unless another is typed.
+    // A delivery (FR-D2): at the customer's address unless another is typed. A walk-in's address is typed, and what
+    // they don't pay at the counter is collected by the courier.
     if (input.delivery.wanted) {
-        if (customer.id == 0)
-            throw Error(T("sales.deliveryNeedsCustomer"), QStringLiteral("customer"));
         const DeliveryInput &d = input.delivery;
         s.delivery.address = d.address.trimmed().isEmpty() ? customer.address.trimmed() : d.address.trimmed();
         if (s.delivery.address.isEmpty())
@@ -194,6 +209,11 @@ Sale SaleService::preview(const SaleInput &input) const
         s.delivery.phone = d.phone.trimmed().isEmpty() ? customer.phone.trimmed() : d.phone.trimmed();
         s.delivery.note = d.note.trimmed();
         s.delivery.status = QStringLiteral("waiting");
+        // FR-D6: only a named customer's delivery can go on their account.
+        if (d.onAccount && customer.id == 0)
+            throw Error(T("sales.deliveryOnAccountNeedsCustomer"), QStringLiteral("customer"));
+        s.delivery.onAccount = d.onAccount;
+        s.delivery.shopPays = d.shopPays;
         qint64 courierFee = 0;
         if (d.courierId != 0) {
             QSqlQuery c = m_db.exec(QStringLiteral("SELECT name, default_fee, active FROM couriers WHERE id = ?"), {d.courierId});
@@ -204,8 +224,15 @@ Sale SaleService::preview(const SaleInput &input) const
         }
         if (d.fee < 0 || d.courierFee < -1)
             throw Error(T("sales.deliveryFeeInvalid"), QStringLiteral("deliveryFee"));
-        s.delivery.courierFee = d.courierFee >= 0 ? d.courierFee : courierFee;
-        s.deliveryFee = d.fee;
+        // FR-D7: a free delivery puts nothing on the bill; a fee typed in another currency goes at the day's rate.
+        if (d.shopPays && d.fee != 0)
+            throw Error(T("sales.deliveryFeeShopPays"), QStringLiteral("deliveryFee"));
+        s.deliveryFee = feeInHome(m_currencies, d.fee, d.feeCurrency, s.date, &s.delivery.feeCurrency,
+                                  &s.delivery.feeAmount);
+        s.delivery.courierFee = d.courierFee >= 0
+                                    ? feeInHome(m_currencies, d.courierFee, d.courierFeeCurrency, s.date,
+                                                &s.delivery.courierFeeCurrency, &s.delivery.courierFeeAmount)
+                                    : courierFee;
     }
 
     // The lines: price, line discount, and what each takes from stock.
@@ -423,12 +450,14 @@ Sale SaleService::preview(const SaleInput &input) const
     }
     s.outstanding = s.due - s.paid - s.rounding;
     s.remaining = s.outstanding;
+    // What a delivery leaves is collected on delivery (FR-D4), unless it goes on the customer's account (FR-D6).
+    const bool onDelivery = input.delivery.wanted && !input.delivery.onAccount;
     if (customer.id != 0 && s.outstanding > 0)
-        s.dueDate = input.delivery.wanted ? s.date : s.date.addDays(m_customers.paymentTerms(customer));
+        s.dueDate = onDelivery ? s.date : s.date.addDays(m_customers.paymentTerms(customer));
 
-    // Over the customer's credit limit (FR-K3): a clerk needs approval, an admin is warned. What a delivery leaves is
-    // collected on delivery (FR-D4), not credit.
-    if (customer.id != 0 && customer.creditLimit >= 0 && s.outstanding > 0 && !input.delivery.wanted) {
+    // Over the customer's credit limit (FR-K3): a clerk needs approval, an admin is warned. What the courier collects
+    // isn't credit.
+    if (customer.id != 0 && customer.creditLimit >= 0 && s.outstanding > 0 && !onDelivery) {
         const qint64 after = balance.owed + s.outstanding - (balance.credit - s.creditUsed);
         if (after > customer.creditLimit) {
             const QString text = T("approvals.creditLimit")
@@ -457,7 +486,8 @@ qint64 SaleService::postInTransaction(const SaleInput &input)
 {
     const Sale s = preview(input);
     m_stock.checkDate(s.date);
-    if (s.outstanding > 0 && s.customerId == 0)
+    // A walk-in pays it all, unless the courier collects the rest on delivery (FR-D2, FR-S4).
+    if (s.outstanding > 0 && s.customerId == 0 && !input.delivery.wanted)
         throw Error(T("sales.needCustomer").arg(formatMoney(s.outstanding, m_currencies.home())),
                     QStringLiteral("customer"));
     if (m_accounts.isAdmin()) {
@@ -530,11 +560,18 @@ qint64 SaleService::save(const Sale &s, const SaleInput &input, qint64 approvalI
         m_receivables.useCredit(s.customerId, id, s.creditUsed, s.date);
     m_consignment.recordSale(id, s.date);
     m_eshops.recordOrder(id, s.date);
-    if (input.delivery.wanted)
-        m_db.exec(QStringLiteral("INSERT INTO deliveries (sale_id, courier_id, address, phone, courier_fee, note, created_at) "
-                                 "VALUES (?, ?, ?, ?, ?, ?, ?)"),
-                  {id, input.delivery.courierId == 0 ? QVariant() : QVariant(input.delivery.courierId), s.delivery.address,
-                   s.delivery.phone, s.delivery.courierFee, s.delivery.note, toStoredTime(m_clock.nowUtc())});
+    if (input.delivery.wanted) {
+        const SaleDelivery &d = s.delivery;
+        m_db.exec(QStringLiteral("INSERT INTO deliveries (sale_id, courier_id, address, phone, courier_fee, note, created_at, "
+                                 "on_account, shop_pays, fee_currency, fee_amount, courier_fee_currency, courier_fee_amount) "
+                                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
+                  {id, input.delivery.courierId == 0 ? QVariant() : QVariant(input.delivery.courierId), d.address, d.phone,
+                   d.courierFee, d.note, toStoredTime(m_clock.nowUtc()), d.onAccount ? 1 : 0, d.shopPays ? 1 : 0,
+                   d.feeCurrency.isEmpty() ? QVariant() : QVariant(d.feeCurrency),
+                   d.feeCurrency.isEmpty() ? QVariant() : QVariant(d.feeAmount),
+                   d.courierFeeCurrency.isEmpty() ? QVariant() : QVariant(d.courierFeeCurrency),
+                   d.courierFeeCurrency.isEmpty() ? QVariant() : QVariant(d.courierFeeAmount)});
+    }
     m_approvals.use(approvalId, QStringLiteral("sales"), id);
     m_audit.record(QStringLiteral("saleSaved"),
                    T("auditDetails.sale").arg(number, formatMoney(s.total, home)).arg(s.lines.size()));
@@ -729,8 +766,10 @@ Sale SaleService::saleForReturn(qint64 id) const
     }
     s.commission += s.eshopOrderFee + s.eshopDeliveryCommission;
     QSqlQuery d = m_db.exec(QStringLiteral("SELECT d.id, d.status, coalesce(c.name, ''), d.address, d.phone, d.courier_fee, "
-                                           "d.note FROM deliveries d LEFT JOIN couriers c ON c.id = d.courier_id WHERE "
-                                           "d.sale_id = ?"),
+                                           "d.note, d.shop_pays, d.on_account, coalesce(d.fee_currency, ''), "
+                                           "coalesce(d.fee_amount, 0), coalesce(d.courier_fee_currency, ''), "
+                                           "coalesce(d.courier_fee_amount, 0) FROM deliveries d LEFT JOIN couriers c ON "
+                                           "c.id = d.courier_id WHERE d.sale_id = ?"),
                             {id});
     if (d.next()) {
         s.delivery.id = d.value(0).toLongLong();
@@ -740,6 +779,12 @@ Sale SaleService::saleForReturn(qint64 id) const
         s.delivery.phone = d.value(4).toString();
         s.delivery.courierFee = d.value(5).toLongLong();
         s.delivery.note = d.value(6).toString();
+        s.delivery.shopPays = d.value(7).toInt() == 1;
+        s.delivery.onAccount = d.value(8).toInt() == 1;
+        s.delivery.feeCurrency = d.value(9).toString();
+        s.delivery.feeAmount = d.value(10).toLongLong();
+        s.delivery.courierFeeCurrency = d.value(11).toString();
+        s.delivery.courierFeeAmount = d.value(12).toLongLong();
     }
     QSqlQuery p = m_db.exec(QStringLiteral("SELECT p.id, p.kind = 'change', coalesce(p.method_id, 0), coalesce(m.name, ''), "
                                            "coalesce(m.type, 'cash') = 'cash', p.account_id, p.currency_code, p.amount, p.rate, "
